@@ -1,0 +1,27 @@
+# 大体积数据不进仓库，按各项目 data/README.md 下载
+*.csv
+*.zip
+*.7z
+*.parquet
+
+# 例外：Cookie Cats 数据小(2.7MB)，随仓库附带，开箱即跑
+!projects/02-cookie-cats-ab-test/data/cookie_cats.csv
+
+# 腾讯文档/Word 临时文件
+~$*
+*.tmp
+*.log
+
+# 简历、证件等个人材料不进仓库
+*.docx
+*.pdf
+
+# 本地环境与缓存
+__pycache__/
+*.pyc
+.venv*/
+.pytest_cache/
+
+# 系统文件
+Thumbs.db
+.DS_Store

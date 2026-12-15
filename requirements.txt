@@ -1,0 +1,8 @@
+# 电商漏斗项目
+duckdb>=1.0
+matplotlib>=3.7
+pandas>=2.0
+
+# Cookie Cats A/B 实验项目
+scipy>=1.10
+numpy>=1.24
