@@ -67,7 +67,7 @@ CSV 不放在仓库里（508 MB），下载方式见 [data/README.md](data/READM
 
 复购集中发生在首购后 10 天内，这个窗口是召回动作最有效的时段。
 
-![相邻两次购买日的间隔分布](figures/repurchase_gap.png)
+![相邻两次购买日的间隔分布（柱为次数，折线为累计占比）](figures/repurchase_gap.png)
 
 ## 文件
 
