@@ -168,6 +168,8 @@ FROM ub GROUP BY h ORDER BY h
 
 
 def build_abtest() -> dict:
+    if not AB_CSV.exists():
+        raise SystemExit(f"找不到数据文件：{AB_CSV}\nCookie Cats 数据应随仓库附带，请检查仓库是否完整。")
     df = pd.read_csv(AB_CSV)
     a = df[df["version"] == "gate_30"]
     b = df[df["version"] == "gate_40"]
