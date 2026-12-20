@@ -28,4 +28,4 @@
 
 ## 关于复现
 
-两个项目的 README 都写了完整数字和计算口径，`analysis.py` 可以直接跑出这些数字。如果发现不一致，以脚本实际输出为准，也欢迎提 issue。
+两个项目的 README 都写了完整数字和计算口径，`analysis.py` 可以直接跑出这些数字。在线看板的指标由 `analysis/build_dashboard.py` 从同样的数据聚合到 `docs/data.json`，口径与项目 README 一致。如果发现不一致，以脚本实际输出为准，也欢迎提 issue。
