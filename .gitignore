@@ -21,6 +21,7 @@ __pycache__/
 *.pyc
 .venv*/
 .pytest_cache/
+*.miora
 
 # 系统文件
 Thumbs.db
