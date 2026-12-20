@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据分析看板 · 电商转化漏斗与游戏 A/B 实验</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ink: #1b2431;
+    --sub: #6b7787;
+    --line: #e6eaf0;
+    --blue: #2f6fd0;
+    --orange: #ef8a3c;
+    --green: #2fa36b;
+    --red: #d05252;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+  header.top { padding: 6px 0 22px; }
+  .eyebrow { font-size: 12px; letter-spacing: .16em; color: var(--sub); text-transform: uppercase; }
+  h1 { font-size: 26px; margin: 8px 0 10px; letter-spacing: -.3px; }
+  .lede { color: var(--sub); font-size: 14px; line-height: 1.7; max-width: 860px; margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    font-size: 12px; color: #41505f; background: #fff; border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  section { margin-top: 30px; }
+  .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .sec-head h2 { font-size: 17px; margin: 0; }
+  .sec-head .tag { font-size: 12px; color: #fff; background: var(--blue); border-radius: 4px; padding: 2px 8px; }
+  .sec-note { color: var(--sub); font-size: 13px; margin: 6px 0 16px; line-height: 1.65; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px 15px; position: relative; overflow: hidden;
+  }
+  .kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--blue); opacity: .85; }
+  .kpi.green::before { background: var(--green); }
+  .kpi.orange::before { background: var(--orange); }
+  .kpi .k { font-size: 12.5px; color: var(--sub); }
+  .kpi .v { font-size: 25px; font-weight: 600; margin-top: 6px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .kpi .u { font-size: 12px; color: var(--sub); font-weight: 400; margin-left: 3px; }
+  .kpi .d { font-size: 12px; color: var(--sub); margin-top: 5px; }
+  .grid { display: grid; gap: 14px; margin-top: 14px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g32 { grid-template-columns: 1.35fr 1fr; }
+  @media (max-width: 900px) { .g2, .g32 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 6px; }
+  .card h3 { font-size: 14px; margin: 2px 0 2px; font-weight: 600; }
+  .card .cap { font-size: 12px; color: var(--sub); margin: 0 0 6px; line-height: 1.6; }
+  .chart { width: 100%; height: 300px; }
+  .chart.tall { height: 340px; }
+  .insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
+  .insight { background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 10px; padding: 13px 15px; }
+  .insight b { display: block; font-size: 13.5px; margin-bottom: 5px; }
+  .insight p { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.7; }
+  footer { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12.5px; line-height: 1.8; }
+  code { background: #eef1f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .err { background: #fff4f4; border: 1px solid #f0c9c9; color: #a33; padding: 12px 14px; border-radius: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Data Analysis Dashboard</div>
+    <h1>电商转化漏斗与游戏 A/B 实验看板</h1>
+    <p class="lede">
+      两个项目共用一套看板逻辑：先定口径，再看指标，最后落到业务动作。所有数字由 <code>analysis/build_dashboard.py</code>
+      从原始数据聚合生成，与各项目 README 中的数字一一对应，可复现。
+    </p>
+    <div class="chips">
+      <span class="chip">淘宝用户行为 · 1,225 万条 · 2014.11.18–12.18</span>
+      <span class="chip">Cookie Cats 实验 · 90,189 名新玩家</span>
+      <span class="chip">更新方式：本地跑脚本后推送</span>
+    </div>
+  </header>
+
+  <div id="boot"></div>
+
+  <section id="eco">
+    <div class="sec-head"><h2>一、电商用户行为转化</h2><span class="tag">商务分析</span></div>
+    <p class="sec-note">
+      口径：漏斗按<strong>行为次数</strong>计（与天池官方口径一致），收藏与加购合并为「意向」——两者没有先后顺序，分开做四层漏斗会出现后一环高于前一环。
+    </p>
+    <div class="kpis" id="eco-kpi"></div>
+
+    <div class="grid g32">
+      <div class="card">
+        <h3>转化漏斗</h3>
+        <p class="cap">纵轴为对数刻度，否则购买环节在图上几乎不可见。右侧标注为逐级转化率。</p>
+        <div class="chart tall" id="c-funnel"></div>
+      </div>
+      <div class="card">
+        <h3>关键转化率</h3>
+        <p class="cap">瓶颈在「浏览→意向」这一段：多数浏览没有形成兴趣，而一旦形成意向，五分之一会买。</p>
+        <div class="chart tall" id="c-rates"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>日趋势：浏览量、独立访客与购买</h3>
+        <p class="cap">双十二当天（12-12）购买量出现尖峰，浏览量并未同步放大——大促主要促成既有意向的转化。</p>
+        <div class="chart" id="c-trend"></div>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>双十二 vs 平日</h3>
+        <p class="cap">同一口径下比较，意向→购买从 19.04% 升到 43.63%，而浏览→意向只从 5.05% 升到 5.45%。</p>
+        <div class="chart" id="c-d12"></div>
+      </div>
+      <div class="card">
+        <h3>复购间隔分布</h3>
+        <p class="cap">相邻两次购买日的间隔。10 天内累计占比是召回动作最有效的窗口。</p>
+        <div class="chart" id="c-gap"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>行为时段分布</h3>
+        <p class="cap">按小时汇总的浏览量，用于判断投放与触达的时间窗口。</p>
+        <div class="chart" id="c-hour"></div>
+      </div>
+    </div>
+
+    <div class="insights" id="eco-insight"></div>
+  </section>
+
+  <section id="ab">
+    <div class="sec-head"><h2>二、Cookie Cats 关卡 A/B 实验</h2><span class="tag">实验推断</span></div>
+    <p class="sec-note">
+      实验问题：把第一个付费门槛从第 30 关挪到第 40 关，玩家会不会玩得更久。指标为 1 日与 7 日留存，检验为双比例 z 检验（双侧）。
+    </p>
+    <div class="kpis" id="ab-kpi"></div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>留存率对比</h3>
+        <p class="cap">1 日留存差异不显著（p=0.074），7 日留存差异显著（p≈0.0016），伤害发生在玩家越过关卡之后。</p>
+        <div class="chart" id="c-ret"></div>
+      </div>
+      <div class="card">
+        <h3>分流均衡性检查</h3>
+        <p class="cap">实验前应先确认分流比例。两组偏差不大，但卡方检验显著，真实项目里应交由工程侧排查分流日志。</p>
+        <div class="chart" id="c-split"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>按累计回合数分层的 7 日留存</h3>
+        <p class="cap">差异集中在 41–99 回合的玩家身上，正好是实验组撞到第一个门槛的区间。回合数由分组之后产生，只能作为线索，不是因果证据。</p>
+        <div class="chart tall" id="c-layer"></div>
+      </div>
+    </div>
+
+    <div class="insights" id="ab-insight"></div>
+  </section>
+
+  <footer>
+    数据来源：阿里云天池「淘宝用户购物行为」公开数据集；Kaggle「Mobile Games A/B Testing – Cookie Cats」。<br>
+    看板仅用于作品展示，不包含任何真实企业与个人信息。图表由 ECharts 渲染，数据见 <code>docs/data.json</code>，
+    生成脚本见 <code>analysis/build_dashboard.py</code>。口径细节与结论边界请以各项目 README 为准。
+  </footer>
+</div>
+
+<script>
+const fmt = n => (n === undefined || n === null) ? "-" : Number(n).toLocaleString("zh-CN");
+const pct = n => (n === undefined || n === null) ? "-" : Number(n).toFixed(2) + "%";
+const axisStyle = { axisLine: { lineStyle: { color: "#dfe4ec" } }, axisLabel: { color: "#6b7787", fontSize: 11 },
+                    splitLine: { lineStyle: { color: "#eef1f6" } } };
+const baseGrid = { left: 8, right: 18, top: 28, bottom: 6, containLabel: true };
+
+function card(k, v, unit, desc, tone) {
+  return `<div class="kpi ${tone || ""}"><div class="k">${k}</div>
+    <div class="v">${v}${unit ? `<span class="u">${unit}</span>` : ""}</div>
+    ${desc ? `<div class="d">${desc}</div>` : ""}</div>`;
+}
+
+function init(id) { return echarts.init(document.getElementById(id), null, { renderer: "canvas" }); }
+
+function insight(el, items) {
+  document.getElementById(el).innerHTML = items.map(i => `<div class="insight"><b>${i.t}</b><p>${i.p}</p></div>`).join("");
+}
+
+fetch("data.json").then(r => r.text()).then(t => {
+  const D = JSON.parse(t);
+  renderEco(D.ecommerce);
+  renderAB(D.abtest);
+  window.addEventListener("resize", () => echarts.getInstanceByDom && document.querySelectorAll(".chart").forEach(el => {
+    const c = echarts.getInstanceByDom(el); if (c) c.resize();
+  }));
+}).catch(err => {
+  document.getElementById("boot").innerHTML =
+    `<div class="err">看板数据没加载出来：${err.message}<br>
+     若在本地直接双击打开 HTML，浏览器会拦截读取 JSON 的请求。请在本目录起一个静态服务，例如
+     <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000</code>。</div>`;
+});
+
+function renderEco(e) {
+  document.getElementById("eco-kpi").innerHTML = [
+    card("浏览量（次）", fmt(e.kpi.pv)),
+    card("意向（次）", fmt(e.kpi.intent), "", `收藏或加购；其中加购 ${fmt(e.kpi.cart)}、收藏 ${fmt(e.kpi.fav)}`),
+    card("购买量（次）", fmt(e.kpi.buy), "", `浏览→购买 ${pct(e.kpi.pv_buy)}`, "green"),
+    card("购买用户（人）", fmt(e.kpi.buyer), "", `独立访客 ${fmt(e.kpi.uv)} 人`),
+    card("复购率", pct(e.kpi.repeat_rate), "", "两天及以上有购买的用户占比", "orange"),
+    card("统计区间", e.kpi.days + " 天", "", "2014-11-18 至 2014-12-18"),
+  ].join("");
+
+  // 漏斗
+  const f = init("c-funnel");
+  const labels = e.funnel.map(x => x.stage);
+  const vals = e.funnel.map(x => x.value);
+  const conv = [
+    "100%",
+    (vals[1] / vals[0] * 100).toFixed(2) + "%",
+    (vals[2] / vals[1] * 100).toFixed(2) + "%",
+  ];
+  f.setOption({
+    grid: { ...baseGrid, left: 110 },
+    xAxis: { type: "log", min: 10000, ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 11, formatter: v => v >= 1e6 ? (v / 1e6) + "M" : (v / 1e3) + "K" } },
+    yAxis: { type: "category", data: labels, inverse: true, ...axisStyle },
+    series: [{
+      type: "bar", barWidth: 26,
+      data: vals.map((v, i) => ({
+        value: v,
+        itemStyle: { color: ["#2f6fd0", "#ef8a3c", "#2fa36b"][i], borderRadius: [0, 4, 4, 0] },
+      })),
+      label: { show: true, position: "right", formatter: p => fmt(p.value) + "  " + conv[p.dataIndex], color: "#41505f", fontSize: 12 },
+    }],
+    tooltip: { trigger: "item", formatter: p => `${p.name}<br>${fmt(p.value)} 次（占浏览 ${conv[p.dataIndex]}）` },
+  });
+
+  // 关键转化率
+  const r = init("c-rates");
+  r.setOption({
+    grid: { ...baseGrid, top: 16 },
+    xAxis: { type: "value", max: 25, ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    yAxis: { type: "category", data: ["浏览→购买", "意向→购买", "浏览→意向"], ...axisStyle },
+    series: [{
+      type: "bar", barWidth: 22,
+      data: [
+        { value: e.rates.pv_buy, itemStyle: { color: "#9aa7b6" } },
+        { value: e.rates.intent_buy, itemStyle: { color: "#2fa36b" } },
+        { value: e.rates.pv_intent, itemStyle: { color: "#2f6fd0" } },
+      ],
+      label: { show: true, position: "right", formatter: p => p.value + "%", color: "#41505f", fontSize: 12 },
+      itemStyle: { borderRadius: [0, 4, 4, 0] },
+    }],
+    tooltip: { trigger: "item", formatter: p => `${p.name}：${p.value}%` },
+  });
+
+  // 日趋势
+  const t = init("c-trend");
+  const dates = e.daily.map(d => d.date);
+  const idx = dates.indexOf("12-12");
+  t.setOption({
+    grid: { ...baseGrid, top: 34, right: 52 },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { trigger: "axis" },
+    xAxis: { type: "category", data: dates, ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 10, interval: 2 } },
+    yAxis: [
+      { type: "value", name: "浏览 / 访客", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 } },
+      { type: "value", name: "购买", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: "浏览量", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.pv),
+        lineStyle: { width: 2, color: "#2f6fd0" }, areaStyle: { color: "rgba(47,111,208,.10)" },
+        markLine: idx >= 0 ? { silent: true, symbol: "none", data: [{ xAxis: idx }],
+          lineStyle: { color: "#d05252", type: "dashed" }, label: { formatter: "双十二", color: "#d05252", fontSize: 11 } } : undefined },
+      { name: "独立访客", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.uv), lineStyle: { width: 1.5, color: "#9aa7b6" } },
+      { name: "购买量", type: "bar", yAxisIndex: 1, data: e.daily.map(d => d.buy), itemStyle: { color: "rgba(47,163,107,.55)", borderRadius: [3, 3, 0, 0] }, barWidth: "45%" },
+    ],
+  });
+
+  // 双十二对比
+  const d12 = init("c-d12");
+  d12.setOption({
+    grid: { ...baseGrid, top: 34 },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
+    xAxis: { type: "category", data: ["双十二", "平日"], ...axisStyle },
+    yAxis: { type: "value", ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    series: [
+      { name: "浏览→意向", type: "bar", data: [e.double12.promo.pv_intent, e.double12.normal.pv_intent],
+        itemStyle: { color: "#2f6fd0", borderRadius: [4, 4, 0, 0] }, barWidth: 34,
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
+      { name: "意向→购买", type: "bar", data: [e.double12.promo.intent_buy, e.double12.normal.intent_buy],
+        itemStyle: { color: "#ef8a3c", borderRadius: [4, 4, 0, 0] }, barWidth: 34,
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
+    ],
+  });
+
+  // 复购间隔
+  const g = init("c-gap");
+  g.setOption({
+    grid: { ...baseGrid, top: 24 },
+    tooltip: { trigger: "axis", formatter: p => `${p[0].name}<br>${fmt(p[0].value)} 次（${e.gaps[p[0].dataIndex].share}%）` },
+    xAxis: { type: "category", data: e.gaps.map(x => x.bucket), ...axisStyle },
+    yAxis: { type: "value", ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 11 } },
+    series: [{
+      type: "bar", data: e.gaps.map(x => x.n), barWidth: "52%",
+      itemStyle: { color: "#72b7b2", borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: "top", formatter: p => e.gaps[p.dataIndex].share + "%", color: "#41505f", fontSize: 11 },
+    }],
+  });
+
+  // 时段
+  const h = init("c-hour");
+  h.setOption({
+    grid: { ...baseGrid, top: 30, right: 52 },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { trigger: "axis" },
+    xAxis: { type: "category", data: e.hourly.map(x => String(x.hour).padStart(2, "0") + ":00"), ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 10, interval: 1 } },
+    yAxis: [
+      { type: "value", name: "浏览", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 } },
+      { type: "value", name: "购买", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: "浏览量", type: "bar", data: e.hourly.map(x => x.pv), itemStyle: { color: "rgba(47,111,208,.7)", borderRadius: [3, 3, 0, 0] } },
+      { name: "购买量", type: "line", yAxisIndex: 1, smooth: true, symbol: "circle", symbolSize: 4,
+        data: e.hourly.map(x => x.buy), lineStyle: { color: "#ef8a3c", width: 2 }, itemStyle: { color: "#ef8a3c" } },
+    ],
+  });
+
+  insight("eco-insight", [
+    { t: "瓶颈在前一段，不在后一段", p: `浏览到意向只有 ${e.rates.pv_intent}%，而意向到购买有 ${e.rates.intent_buy}%。提升空间主要在「让更多浏览产生兴趣」，催付只解决后一段。` },
+    { t: "加购比收藏是强得多的信号", p: "项目 README 中，加购后最终被同一用户买走的比例为 21.53%，收藏只有 5.22%。触达预算优先给加购未付款的人。" },
+    { t: "大促的作用是兑现，不是拉新", p: `双十二当天意向→购买 ${e.double12.promo.intent_buy}%，平日 ${e.double12.normal.intent_buy}%；浏览→意向只从 ${e.double12.normal.pv_intent}% 到 ${e.double12.promo.pv_intent}%。前期蓄水比当天补贴更关键。` },
+    { t: "召回窗口在首购后 10 天内", p: `复购间隔在 10 天内累计 ${e.within10d}%，超过这个窗口再召回，成本明显上升。` },
+  ]);
+}
+
+function renderAB(a) {
+  const r7 = a.retention.find(x => x.metric.indexOf("7") >= 0);
+  const r1 = a.retention.find(x => x.metric.indexOf("1") >= 0);
+  document.getElementById("ab-kpi").innerHTML = [
+    card("实验样本", fmt(a.kpi.n), "人", `对照组 ${fmt(a.kpi.n_a)} / 实验组 ${fmt(a.kpi.n_b)}`),
+    card("7 日留存（对照 vs 实验）", pct(a.kpi.ret7_a) + " / " + pct(a.kpi.ret7_b), "", `差值 ${r7.diff_pp} pp，p=${r7.p}`, "orange"),
+    card("1 日留存（对照 vs 实验）", pct(a.kpi.ret1_a) + " / " + pct(a.kpi.ret1_b), "", `差值 ${r1.diff_pp} pp，p=${r1.p}，不显著`),
+    card("分流占比", a.split.share_a + "% / " + (100 - a.split.share_a).toFixed(2) + "%", "", `卡方检验 p=${a.split.p}，轻微失衡`, "green"),
+  ].join("");
+
+  const ret = init("c-ret");
+  ret.setOption({
+    grid: { ...baseGrid, top: 34 },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
+    xAxis: { type: "category", data: ["1 日留存", "7 日留存"], ...axisStyle },
+    yAxis: { type: "value", max: 55, ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    series: [
+      { name: "gate_30（对照）", type: "bar", data: [a.kpi.ret1_a, a.kpi.ret7_a], barWidth: 40,
+        itemStyle: { color: "#2f6fd0", borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
+      { name: "gate_40（实验）", type: "bar", data: [a.kpi.ret1_b, a.kpi.ret7_b], barWidth: 40,
+        itemStyle: { color: "#ef8a3c", borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
+    ],
+  });
+
+  const sp = init("c-split");
+  sp.setOption({
+    tooltip: { trigger: "item", formatter: p => `${p.name}：${fmt(p.value)} 人（${p.percent}%）` },
+    legend: { bottom: 4, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    series: [{
+      type: "pie", radius: ["46%", "70%"], center: ["50%", "44%"], avoidLabelOverlap: true,
+      itemStyle: { borderColor: "#fff", borderWidth: 2 },
+      label: { formatter: "{b}\n{d}%", color: "#41505f", fontSize: 11 },
+      data: [
+        { value: a.kpi.n_a, name: "gate_30 对照", itemStyle: { color: "#2f6fd0" } },
+        { value: a.kpi.n_b, name: "gate_40 实验", itemStyle: { color: "#ef8a3c" } },
+      ],
+    }],
+  });
+
+  const la = init("c-layer");
+  la.setOption({
+    grid: { ...baseGrid, top: 34 },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
+    xAxis: { type: "category", data: a.layers.map(x => x.bucket), name: "累计回合数", ...axisStyle,
+             nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, nameLocation: "middle", nameGap: 26 },
+    yAxis: { type: "value", ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    series: [
+      { name: "gate_30（对照）", type: "line", smooth: true, symbol: "circle", symbolSize: 5,
+        data: a.layers.map(x => x.ret7_a), lineStyle: { color: "#2f6fd0", width: 2 }, itemStyle: { color: "#2f6fd0" } },
+      { name: "gate_40（实验）", type: "line", smooth: true, symbol: "circle", symbolSize: 5,
+        data: a.layers.map(x => x.ret7_b), lineStyle: { color: "#ef8a3c", width: 2 }, itemStyle: { color: "#ef8a3c" },
+        markArea: {
+          silent: true, itemStyle: { color: "rgba(208,82,82,.06)" },
+          data: [[{ xAxis: "41-50" }, { xAxis: "51-99" }]],
+        } },
+    ],
+  });
+
+  insight("ab-insight", [
+    { t: "结论：不上线第 40 关", p: `7 日留存 ${a.kpi.ret7_a}% → ${a.kpi.ret7_b}%，下降 ${Math.abs(r7.diff_pp)} pp，95% 置信区间 [${r7.ci_low_pp}, ${r7.ci_high_pp}] pp 不含 0，p=${r7.p}。换算成业务语言：每 10 万次安装，约 820 人一周后不再回来。` },
+    { t: "伤害发生在越过关卡之后", p: `1 日留存差异 ${r1.diff_pp} pp，p=${r1.p}，不显著；说明新玩家第一次进来没被劝退，流失发生在更深一层。` },
+    { t: "局限要写在结论里", p: "数据没有收入字段，决策只在留存维度成立；约 63% 的玩家从未到达第 30 关，分析用全量 ITT 口径，估计偏保守。" },
+  ]);
+}
+</script>
+</body>
+</html>
