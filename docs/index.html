@@ -18,6 +18,7 @@
     --red: #d05252;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
     background: var(--bg);
@@ -25,6 +26,15 @@
     font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+  a { color: inherit; }
+  .nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .nav a {
+    font-size: 12.5px; text-decoration: none; color: var(--sub);
+    padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px;
+    background: #fff; transition: color .15s, border-color .15s, background .15s;
+  }
+  .nav a:hover { color: var(--blue); border-color: var(--blue); background: #f7faff; }
+  section { scroll-margin-top: 20px; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
   header.top { padding: 6px 0 22px; }
   .eyebrow { font-size: 12px; letter-spacing: .16em; color: var(--sub); text-transform: uppercase; }
@@ -56,7 +66,9 @@
   .g2 { grid-template-columns: 1fr 1fr; }
   .g32 { grid-template-columns: 1.35fr 1fr; }
   @media (max-width: 900px) { .g2, .g32 { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 6px;
+          transition: box-shadow .18s ease, border-color .18s ease; }
+  .card:hover { box-shadow: 0 6px 20px rgba(27, 36, 49, .07); border-color: #d8dee8; }
   .card h3 { font-size: 14px; margin: 2px 0 2px; font-weight: 600; }
   .card .cap { font-size: 12px; color: var(--sub); margin: 0 0 6px; line-height: 1.6; }
   .chart { width: 100%; height: 300px; }
@@ -84,6 +96,11 @@
       <span class="chip">Cookie Cats 实验 · 90,189 名新玩家</span>
       <span class="chip">更新方式：本地跑脚本后推送</span>
     </div>
+    <nav class="nav">
+      <a href="#eco">↓ 电商转化漏斗</a>
+      <a href="#ab">↓ Cookie Cats 实验</a>
+      <a href="#method">口径与方法</a>
+    </nav>
   </header>
 
   <div id="boot"></div>
@@ -98,7 +115,7 @@
     <div class="grid g32">
       <div class="card">
         <h3>转化漏斗</h3>
-        <p class="cap">纵轴为对数刻度，否则购买环节在图上几乎不可见。右侧标注为逐级转化率。</p>
+        <p class="cap">横轴为对数刻度（否则购买环节几乎不可见）。右侧标注为环节量与相对上一步的转化率。</p>
         <div class="chart tall" id="c-funnel"></div>
       </div>
       <div class="card">
@@ -171,7 +188,7 @@
     <div class="insights" id="ab-insight"></div>
   </section>
 
-  <footer>
+  <footer id="method">
     数据来源：阿里云天池「淘宝用户购物行为」公开数据集；Kaggle「Mobile Games A/B Testing – Cookie Cats」。<br>
     看板仅用于作品展示，不包含任何真实企业与个人信息。图表由 ECharts 渲染，数据见 <code>docs/data.json</code>，
     生成脚本见 <code>analysis/build_dashboard.py</code>。口径细节与结论边界请以各项目 README 为准。
@@ -230,8 +247,9 @@ function renderEco(e) {
     (vals[1] / vals[0] * 100).toFixed(2) + "%",
     (vals[2] / vals[1] * 100).toFixed(2) + "%",
   ];
+  const stepName = ["浏览（起点）", "浏览→意向", "意向→购买"];
   f.setOption({
-    grid: { ...baseGrid, left: 110 },
+    grid: { ...baseGrid, left: 110, right: 96 },
     xAxis: { type: "log", min: 10000, ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 11, formatter: v => v >= 1e6 ? (v / 1e6) + "M" : (v / 1e3) + "K" } },
     yAxis: { type: "category", data: labels, inverse: true, ...axisStyle },
     series: [{
@@ -242,7 +260,7 @@ function renderEco(e) {
       })),
       label: { show: true, position: "right", formatter: p => fmt(p.value) + "  " + conv[p.dataIndex], color: "#41505f", fontSize: 12 },
     }],
-    tooltip: { trigger: "item", formatter: p => `${p.name}<br>${fmt(p.value)} 次（占浏览 ${conv[p.dataIndex]}）` },
+    tooltip: { trigger: "item", formatter: p => `${p.name}<br>${fmt(p.value)} 次<br>${stepName[p.dataIndex]}：${conv[p.dataIndex]}` },
   });
 
   // 关键转化率
@@ -299,24 +317,46 @@ function renderEco(e) {
       { name: "浏览→意向", type: "bar", data: [e.double12.promo.pv_intent, e.double12.normal.pv_intent],
         itemStyle: { color: "#2f6fd0", borderRadius: [4, 4, 0, 0] }, barWidth: 34,
         label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
-      { name: "意向→购买", type: "bar", data: [e.double12.promo.intent_buy, e.double12.normal.intent_buy],
-        itemStyle: { color: "#ef8a3c", borderRadius: [4, 4, 0, 0] }, barWidth: 34,
-        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
+      { name: "意向→购买", type: "bar", barWidth: 34,
+        data: [
+          { value: e.double12.promo.intent_buy,
+            itemStyle: { color: "#d05252", borderRadius: [4, 4, 0, 0] },
+            label: { show: true, position: "top", formatter: p => p.value + "%", color: "#d05252", fontWeight: "bold", fontSize: 12 } },
+          { value: e.double12.normal.intent_buy,
+            itemStyle: { color: "#ef8a3c", borderRadius: [4, 4, 0, 0] },
+            label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
+        ],
+        markLine: { silent: true, symbol: "none",
+          data: [{ yAxis: e.double12.normal.intent_buy }],
+          lineStyle: { color: "#ef8a3c", type: "dashed", opacity: 0.5 },
+          label: { show: false } } },
     ],
   });
 
-  // 复购间隔
+  // 复购间隔：柱为次数，折线为累计占比
   const g = init("c-gap");
+  const gapTotal = e.gaps.reduce((s, x) => s + x.n, 0);
+  let cumN = 0;
+  const cumShare = e.gaps.map(x => { cumN += x.n; return Math.round(cumN / gapTotal * 1000) / 10; });
   g.setOption({
-    grid: { ...baseGrid, top: 24 },
-    tooltip: { trigger: "axis", formatter: p => `${p[0].name}<br>${fmt(p[0].value)} 次（${e.gaps[p[0].dataIndex].share}%）` },
+    grid: { ...baseGrid, top: 34, right: 46 },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { trigger: "axis", formatter: p => {
+      const i = p[0].dataIndex;
+      return `${p[0].name}<br>${fmt(e.gaps[i].n)} 次（${e.gaps[i].share}%）<br>累计 ${cumShare[i]}%`;
+    } },
     xAxis: { type: "category", data: e.gaps.map(x => x.bucket), ...axisStyle },
-    yAxis: { type: "value", ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 11 } },
-    series: [{
-      type: "bar", data: e.gaps.map(x => x.n), barWidth: "52%",
-      itemStyle: { color: "#72b7b2", borderRadius: [4, 4, 0, 0] },
-      label: { show: true, position: "top", formatter: p => e.gaps[p.dataIndex].share + "%", color: "#41505f", fontSize: 11 },
-    }],
+    yAxis: [
+      { type: "value", name: "次数", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 } },
+      { type: "value", name: "累计 %", max: 100, ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: "次数", type: "bar", data: e.gaps.map(x => x.n), barWidth: "46%",
+        itemStyle: { color: "#72b7b2", borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => e.gaps[p.dataIndex].share + "%", color: "#41505f", fontSize: 11 } },
+      { name: "累计占比", type: "line", yAxisIndex: 1, data: cumShare, smooth: true, symbol: "circle", symbolSize: 5,
+        lineStyle: { color: "#ef8a3c", width: 2 }, itemStyle: { color: "#ef8a3c" } },
+    ],
   });
 
   // 时段
@@ -338,10 +378,10 @@ function renderEco(e) {
   });
 
   insight("eco-insight", [
-    { t: "瓶颈在前一段，不在后一段", p: `浏览到意向只有 ${e.rates.pv_intent}%，而意向到购买有 ${e.rates.intent_buy}%。提升空间主要在「让更多浏览产生兴趣」，催付只解决后一段。` },
-    { t: "加购比收藏是强得多的信号", p: "项目 README 中，加购后最终被同一用户买走的比例为 21.53%，收藏只有 5.22%。触达预算优先给加购未付款的人。" },
-    { t: "大促的作用是兑现，不是拉新", p: `双十二当天意向→购买 ${e.double12.promo.intent_buy}%，平日 ${e.double12.normal.intent_buy}%；浏览→意向只从 ${e.double12.normal.pv_intent}% 到 ${e.double12.promo.pv_intent}%。前期蓄水比当天补贴更关键。` },
-    { t: "召回窗口在首购后 10 天内", p: `复购间隔在 10 天内累计 ${e.within10d}%，超过这个窗口再召回，成本明显上升。` },
+    { t: "瓶颈在前一段，不在后一段", p: `浏览→意向仅 ${e.rates.pv_intent}%，意向→购买却有 ${e.rates.intent_buy}%。绝大多数浏览没形成兴趣，提升空间在「让更多浏览产生兴趣」；催付只解决后一段。` },
+    { t: "加购比收藏是强得多的信号", p: "同一 user-item 去重后，加购最终被买走的比例为 21.53%，收藏只有 5.22%。触达成本相同时，优先催付加购未付款的人。" },
+    { t: "大促的作用是兑现，不是拉新", p: `双十二意向→购买 ${e.double12.promo.intent_buy}%（平日 ${e.double12.normal.intent_buy}%），浏览→意向只从 ${e.double12.normal.pv_intent}% 升到 ${e.double12.promo.pv_intent}%。大促主要促成既有意向下单，蓄水比当天补贴更关键。` },
+    { t: "召回窗口在首购后 10 天内", p: `复购间隔在 10 天内累计 ${e.within10d}%，这是召回动作最有效的时段。` },
   ]);
 }
 
