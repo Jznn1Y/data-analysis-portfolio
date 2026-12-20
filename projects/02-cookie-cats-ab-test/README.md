@@ -8,7 +8,7 @@ Cookie Cats 是一款消除类手游，玩家每隔一段关卡会遇到一个�
 
 ## 数据
 
-Kaggle「Mobile Games A/B Testing - Cookie Cats」，90,189 名新玩家，随仓库附带在 `data/cookie_cats.csv`（约 2.7 MB），无需额外下载。
+Kaggle「Mobile Games A/B Testing - Cookie Cats」，90,189 名新玩家，随仓库附带在 `data/cookie_cats.csv`（约 2.6 MB），无需额外下载。
 
 | 字段 | 含义 |
 |---|---|
@@ -20,12 +20,14 @@ Kaggle「Mobile Games A/B Testing - Cookie Cats」，90,189 名新玩家，随�
 
 数据来源：https://www.kaggle.com/datasets/yanyachen/mobile-games-ab-testing-cookie-cats
 
-依赖与运行：
+## 运行
 
 ```bash
-pip install pandas scipy matplotlib
+pip install -r ../../requirements.txt
 python analysis.py
 ```
+
+脚本会把关键指标打印到终端，并把两张图存到 `figures/`。
 
 ## 实验前检查
 

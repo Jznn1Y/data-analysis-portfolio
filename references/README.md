@@ -24,7 +24,7 @@
 | [GitHub: SylviaZam/AB-Experimentation-GTM-Playbook](https://github.com/SylviaZam/AB-Experimentation-GTM-Playbook) | 实验前检查清单、Holm 校正、SQL 与 Python 双算 |
 | [决策备忘录示例](https://github.com/anthony07-max/ab-test-analysis/blob/main/docs/decision_memo.md) | 结论的组织方式：先给建议，再列数字与边界 |
 
-各来源在 7 日留存 19.02% / 18.20%、p≈0.0016、1 日留存不显著、分流比例 49.6/50.4 这几个点上一致。`analysis.py` 从原始 CSV 独立算出相同结果。
+各来源在 7 日留存 19.02% / 18.20%、p≈0.0016、1 日留存不显著、分流比例 49.6/50.4 这几个点上一致。项目的 `analysis.py` 从原始 CSV 独立算出相同结果。
 
 ## 关于复现
 
