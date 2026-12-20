@@ -19,6 +19,8 @@
 
 ## 快速开始
 
+环境要求：Python 3.9+。
+
 ```bash
 git clone https://github.com/Jznn1Y/data-analysis-portfolio.git
 cd data-analysis-portfolio
