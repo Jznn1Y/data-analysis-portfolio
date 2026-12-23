@@ -1,15 +1,3 @@
-"""Cookie Cats 关卡位置 A/B 实验分析。
-
-问题：把第一个卡点从第 30 关挪到第 40 关，会不会影响玩家留存？
-数据：Kaggle「Mobile Games A/B Testing - Cookie Cats」，90,189 名玩家。
-     数据已随仓库放在 data/cookie_cats.csv，直接运行即可。
-
-依赖：pip install pandas scipy matplotlib
-运行：python analysis.py
-
-口径与数字与 README 完全一致；本脚本只做结构整理与可视化增强。
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,23 +10,18 @@ from scipy import stats
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-# ---------------------------------------------------------------------------
-# 配置
-# ---------------------------------------------------------------------------
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data" / "cookie_cats.csv"
 FIG = BASE / "figures"
 
 DPI = 160
 
-# 统一配色：蓝=gate_30，橙=gate_40（与淘宝项目同一套色板）
 C_A = "#4C78A8"
 C_B = "#F58518"
 C_GRID = "#E8E8E8"
 
 
 def setup_style() -> None:
-    """统一中文字体、字号与轻量网格，去掉多余边框。"""
     plt.rcParams.update(
         {
             "font.sans-serif": [
@@ -64,7 +47,6 @@ def setup_style() -> None:
 
 
 def clean_axes(ax: plt.Axes) -> None:
-    """去掉上、右边框，保留水平网格。"""
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.grid(axis="y", alpha=0.6)
@@ -72,12 +54,10 @@ def clean_axes(ax: plt.Axes) -> None:
 
 
 def line(title: str) -> None:
-    """打印分节标题。"""
     print(f"\n=== {title} ===")
 
 
 def savefig(fig: plt.Figure, name: str) -> None:
-    """统一保存图表：紧凑布局、固定 DPI、关闭 figure。"""
     path = FIG / name
     fig.tight_layout()
     fig.savefig(path, dpi=DPI)
@@ -86,17 +66,12 @@ def savefig(fig: plt.Figure, name: str) -> None:
 
 
 def load_data() -> pd.DataFrame:
-    """读取实验数据，缺失时给出友好提示。"""
     if not DATA.exists():
-        raise SystemExit(
-            f"找不到数据文件：{DATA}\n"
-            "Cookie Cats 数据应随仓库附带，请检查仓库是否完整。"
-        )
+        raise SystemExit(f"找不到数据文件：{DATA}")
     return pd.read_csv(DATA)
 
 
 def check_data(df: pd.DataFrame) -> tuple[np.ndarray, object]:
-    """实验前检查：样本量、分流均衡性、回合数异常值。"""
     line("数据检查")
     print(f"样本数 {len(df):,}")
     print(df["version"].value_counts().to_string())
@@ -106,17 +81,16 @@ def check_data(df: pd.DataFrame) -> tuple[np.ndarray, object]:
     srm = stats.chisquare(obs, [obs.sum() / 2] * 2)
     print(
         f"分流比例 {obs[0]*100/obs.sum():.1f}% / {obs[1]*100/obs.sum():.1f}%，"
-        f"样本比例检验卡方 p={srm.pvalue:.4f}（不是严格 50/50，需在结论里说明）"
+        f"样本比例检验卡方 p={srm.pvalue:.4f}"
     )
     print(
         f"回合数：中位数 {df.sum_gamerounds.median():.0f}，均值 {df.sum_gamerounds.mean():.1f}，"
-        f"最大 {df.sum_gamerounds.max():,}（明显是异常值，只在回合数指标里处理）"
+        f"最大 {df.sum_gamerounds.max():,}"
     )
     return obs, srm
 
 
 def two_prop_z(df: pd.DataFrame, col: str) -> dict:
-    """双比例 z 检验（双侧），返回 proportions、差值、z、p 与 95% 置信区间。"""
     a = df.loc[df.version == "gate_30", col].astype(int)
     b = df.loc[df.version == "gate_40", col].astype(int)
     n1, n2 = len(a), len(b)
@@ -134,7 +108,6 @@ def two_prop_z(df: pd.DataFrame, col: str) -> dict:
 
 
 def analyze_retention(df: pd.DataFrame) -> dict[str, dict]:
-    """1 日与 7 日留存的双比例 z 检验，并画两组留存对比图。"""
     line("留存率（双比例 z 检验）")
     res: dict[str, dict] = {}
     for col, name in [("retention_1", "1 日留存"), ("retention_7", "7 日留存")]:
@@ -149,8 +122,7 @@ def analyze_retention(df: pd.DataFrame) -> dict[str, dict]:
             f"z={r['z']:.3f}，p={r['p']:.4f}"
         )
 
-    # Bonferroni 校正：两个留存指标同时检验
-    print(f"7 日留存 Bonferroni 校正后 p={min(res['retention_7']['p']*2, 1):.4f}（阈值 0.05/2=0.025）")
+    print(f"7 日留存 Bonferroni 校正后 p={min(res['retention_7']['p']*2, 1):.4f}")
 
     labels = ["1 日留存", "7 日留存"]
     g30 = [res["retention_1"]["c30"] * 100, res["retention_7"]["c30"] * 100]
@@ -176,19 +148,18 @@ def analyze_retention(df: pd.DataFrame) -> dict[str, dict]:
 
 
 def analyze_rounds(df: pd.DataFrame) -> None:
-    """护栏指标：回合数右偏，用中位数与秩检验，剔除极端异常值。"""
     line("游玩回合数")
-    clean = df[df.sum_gamerounds < df.sum_gamerounds.quantile(0.9999)]
+    q = df.sum_gamerounds.quantile(0.9999)
+    clean = df[df.sum_gamerounds < q]
     a = clean.loc[clean.version == "gate_30", "sum_gamerounds"]
     b = clean.loc[clean.version == "gate_40", "sum_gamerounds"]
     u = stats.mannwhitneyu(a, b, alternative="two-sided")
     print(f"中位数：gate_30 {a.median():.0f}，gate_40 {b.median():.0f}")
-    print(f"均值（剔除极端值后）：{a.mean():.2f} vs {b.mean():.2f}")
-    print(f"Mann-Whitney U p={u.pvalue:.4f}（分布右偏，不用 t 检验）")
+    print(f"均值（剔除 >{q:.0f} 回合的极端值后）：{a.mean():.2f} vs {b.mean():.2f}")
+    print(f"Mann-Whitney U p={u.pvalue:.4f}")
 
 
 def analyze_segments(df: pd.DataFrame) -> list[tuple[str, float, float, int]]:
-    """按回合数分层看 7 日留存差异落在哪类玩家，并画分层留存曲线。"""
     line("按游玩回合数分层的 7 日留存")
     df = df.copy()
     df["bin"] = pd.cut(
@@ -214,7 +185,7 @@ def analyze_segments(df: pd.DataFrame) -> list[tuple[str, float, float, int]]:
     ax.plot(seg_names, [s[2] for s in seg], marker="s", label="gate_40", color=C_B)
     ax.set_xlabel("游玩回合数")
     ax.set_ylabel("7 日留存率 (%)")
-    ax.set_title("分层看：差异集中在刚开始深入玩的玩家")
+    ax.set_title("按游玩回合数分层的 7 日留存")
     ax.legend(frameon=False)
     clean_axes(ax)
     savefig(fig, "retention_by_rounds.png")
@@ -229,7 +200,7 @@ def main() -> None:
     analyze_retention(df)
     analyze_rounds(df)
     analyze_segments(df)
-    print("\n结论：7 日留存显著下降，1 日留存不显著；建议保留第 30 关。")
+    print("\n分析完成，图表已保存到 figures/。")
 
 
 if __name__ == "__main__":
