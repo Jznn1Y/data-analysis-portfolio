@@ -1,13 +1,3 @@
-"""生成在线看板所需的数据文件 docs/data.json。
-
-数据来源与两个分析项目一致：
-  - 电商：阿里天池「淘宝用户购物行为」UserBehavior.csv（需自行下载到 projects/01-taobao-conversion-funnel/data/）
-  - A/B：Cookie Cats 实验数据（随仓库附带）
-
-运行：python analysis/build_dashboard.py
-输出：docs/data.json
-"""
-
 from __future__ import annotations
 
 import json
@@ -24,29 +14,27 @@ OUT = ROOT / "docs" / "data.json"
 
 
 def z_test_two_prop(x1: int, n1: int, x2: int, n2: int) -> dict:
-    """双比例 z 检验（双侧），返回差值、标准误、z、p。"""
     p1, p2 = x1 / n1, x2 / n2
     p = (x1 + x2) / (n1 + n2)
     se = math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2))
     z = (p1 - p2) / se if se else 0.0
-    p_value = 2 * (1 - 0.5 * (1 + math.erf(abs(z) / math.sqrt(2))))
+    p_value = math.erfc(abs(z) / math.sqrt(2))
     diff_se = math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
     return {
         "diff_pp": round((p1 - p2) * 100, 2),
         "z": round(z, 3),
-        "p": round(p_value, 5),
+        "p": round(p_value, 4),
         "ci_low_pp": round(((p1 - p2) - 1.96 * diff_se) * 100, 2),
         "ci_high_pp": round(((p1 - p2) + 1.96 * diff_se) * 100, 2),
     }
 
 
 def chi2_two_groups(n1: int, n2: int) -> dict:
-    """两组样本量是否接近 50/50 的卡方检验（自由度 1）。"""
     total = n1 + n2
     exp = total / 2
     chi2 = (n1 - exp) ** 2 / exp + (n2 - exp) ** 2 / exp
     p_value = math.erfc(math.sqrt(chi2 / 2))
-    return {"share_a": round(n1 / total * 100, 2), "chi2": round(chi2, 3), "p": round(p_value, 5)}
+    return {"share_a": round(n1 / total * 100, 2), "chi2": round(chi2, 3), "p": round(p_value, 4)}
 
 
 def build_ecommerce() -> dict:
@@ -61,8 +49,10 @@ CREATE VIEW ub AS
 SELECT CAST(user_id AS BIGINT) AS user_id,
        CAST(item_id AS BIGINT) AS item_id,
        CAST(behavior_type AS INT) AS behavior_type,
+       user_geohash,
+       CAST(item_category AS BIGINT) AS item_category,
        CAST(strptime(time, '%Y-%m-%d %H') AS TIMESTAMP) AS ts
-FROM read_csv('{ECO_CSV.as_posix()}', header=true, columns={{
+FROM read_csv('{ECO_CSV.as_posix().replace("'", "''")}', header=true, columns={{
   'user_id':'VARCHAR', 'item_id':'VARCHAR', 'behavior_type':'VARCHAR',
   'user_geohash':'VARCHAR', 'item_category':'VARCHAR', 'time':'VARCHAR'}});
 """
@@ -72,12 +62,29 @@ FROM read_csv('{ECO_CSV.as_posix()}', header=true, columns={{
         "SELECT SUM(behavior_type=1), SUM(behavior_type=2), SUM(behavior_type=3), SUM(behavior_type=4) FROM ub"
     ).fetchone()
 
-    uv, buyer, repeat_buyer = con.execute(
+    uv, buyer, repeat_buyer, total_rows, null_geo = con.execute(
         """
 SELECT (SELECT count(DISTINCT user_id) FROM ub),
        (SELECT count(DISTINCT user_id) FROM ub WHERE behavior_type=4),
        (SELECT count(*) FROM (SELECT user_id FROM ub WHERE behavior_type=4
-                              GROUP BY user_id HAVING count(DISTINCT CAST(ts AS DATE)) >= 2))
+                              GROUP BY user_id HAVING count(DISTINCT CAST(ts AS DATE)) >= 2)),
+       (SELECT count(*) FROM ub),
+       (SELECT count(*) FROM ub WHERE user_geohash IS NULL OR user_geohash='')
+"""
+    ).fetchone()
+
+    dup_rows = con.execute(
+        """
+SELECT COALESCE(SUM(c - 1), 0)
+FROM (SELECT user_id, item_id, behavior_type, ts, count(*) AS c
+      FROM ub GROUP BY 1, 2, 3, 4 HAVING c > 1)
+"""
+    ).fetchone()[0]
+
+    d_pv, d_intent, d_buy = con.execute(
+        """
+SELECT sum(behavior_type=1), sum(behavior_type IN (2,3)), sum(behavior_type=4)
+FROM (SELECT DISTINCT user_id, item_id, behavior_type, ts FROM ub)
 """
     ).fetchone()
 
@@ -87,7 +94,8 @@ SELECT CAST(ts AS DATE) AS d,
        SUM(behavior_type=1) AS pv,
        SUM(behavior_type IN (2,3)) AS intent,
        SUM(behavior_type=4) AS buy,
-       count(DISTINCT user_id) AS uv
+       count(DISTINCT user_id) AS uv,
+       count(DISTINCT CASE WHEN behavior_type=4 THEN user_id END) AS payers
 FROM ub GROUP BY d ORDER BY d
 """
     ).fetchdf()
@@ -105,13 +113,79 @@ FROM g WHERE gap IS NOT NULL GROUP BY gap_bucket ORDER BY ord
 
     hourly = con.execute(
         """
-SELECT hour(ts) AS h, SUM(behavior_type=1) AS pv, SUM(behavior_type=4) AS buy
-FROM ub GROUP BY h ORDER BY h
+WITH h AS (
+  SELECT CAST(ts AS DATE) AS d, hour(ts) AS h,
+         count(*) FILTER (WHERE behavior_type=1) AS pv,
+         count(DISTINCT CASE WHEN behavior_type=1 THEN user_id END) AS uv
+  FROM ub GROUP BY 1, 2
+)
+SELECT h, avg(pv) AS pv, avg(uv) AS uv FROM h GROUP BY 1 ORDER BY 1
 """
     ).fetchdf()
 
+    peak_share = con.execute(
+        """
+SELECT round(sum(behavior_type=1 AND hour(ts) BETWEEN 19 AND 22) * 100.0 / sum(behavior_type=1), 2)
+FROM ub
+"""
+    ).fetchone()[0]
+
+    mapping = con.execute(
+        """
+WITH b AS (SELECT DISTINCT user_id, item_id FROM ub WHERE behavior_type=4)
+SELECT '加购' AS kind, count(*) AS pairs,
+       ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
+              JOIN b USING(user_id,item_id))*100.0/count(*), 2) AS conv
+FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
+UNION ALL
+SELECT '收藏',
+       count(*),
+       ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
+              JOIN b USING(user_id,item_id))*100.0/count(*), 2)
+FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
+"""
+    ).fetchall()
+
+    freq = con.execute(
+        """
+WITH f AS (SELECT user_id, count(*) AS n FROM ub WHERE behavior_type=4 GROUP BY 1)
+SELECT CASE WHEN n=1 THEN '1 次' WHEN n<=5 THEN '2–5 次' WHEN n<=10 THEN '6–10 次'
+            WHEN n<=20 THEN '11–20 次' WHEN n<=50 THEN '21–50 次' ELSE '50 次以上' END AS bucket,
+       count(*) AS buyers, round(avg(n), 1) AS avg_orders, min(n) AS ord
+FROM f GROUP BY bucket ORDER BY ord
+"""
+    ).fetchdf()
+
+    rfm = con.execute(
+        """
+WITH f AS (
+  SELECT user_id,
+         date_diff('day', max(CAST(ts AS DATE)), DATE '2014-12-18') AS recency,
+         count(*) AS freq
+  FROM ub WHERE behavior_type=4 GROUP BY 1
+),
+avgv AS (SELECT avg(recency) AS ar, avg(freq) AS af FROM f)
+SELECT CASE WHEN recency <= (SELECT ar FROM avgv) THEN 1 ELSE 0 END AS r,
+       CASE WHEN freq > (SELECT af FROM avgv) THEN 1 ELSE 0 END AS f,
+       count(*) AS users
+FROM f GROUP BY 1, 2
+"""
+    ).fetchall()
+    avg_r, avg_f = con.execute(
+        """
+WITH f AS (
+  SELECT user_id,
+         date_diff('day', max(CAST(ts AS DATE)), DATE '2014-12-18') AS recency,
+         count(*) AS freq
+  FROM ub WHERE behavior_type=4 GROUP BY 1
+)
+SELECT round(avg(recency), 2), round(avg(freq), 2) FROM f
+"""
+    ).fetchone()
+
     double12 = daily[daily["d"].astype(str) == "2014-12-12"].iloc[0]
     weekday = daily[daily["d"].astype(str) != "2014-12-12"]
+    freq_total = int(freq["buyers"].sum())
 
     def rates(pv_, intent_, buy_):
         return {
@@ -121,6 +195,19 @@ FROM ub GROUP BY h ORDER BY h
         }
 
     gap_total = int(gaps["n"].sum())
+    n_arpu = weekday["buy"].sum() / weekday["uv"].sum()
+    n_arppu = weekday["buy"].sum() / weekday["payers"].sum()
+    p_arpu = double12["buy"] / double12["uv"]
+    p_arppu = double12["buy"] / double12["payers"]
+
+    rfm_info = [
+        ((1, 1), "价值客户", "近期有购买、频次高，重点维护"),
+        ((1, 0), "可发展客户", "近期有购买、频次低，提升复购"),
+        ((0, 1), "可保持客户", "频次高、近期未购买，主动召回"),
+        ((0, 0), "需挽留客户", "近期未购买、频次低，低成本触达"),
+    ]
+    rfm_counts = {(r, f): n for r, f, n in rfm}
+    rfm_total = sum(rfm_counts.values())
 
     return {
         "source": "阿里天池 · 淘宝用户购物行为（2014-11-18 至 2014-12-18）",
@@ -136,6 +223,14 @@ FROM ub GROUP BY h ORDER BY h
             "pv_buy": rates(pv, fav + cart, buy)["pv_buy"],
             "days": int(len(daily)),
         },
+        "quality": {
+            "rows": int(total_rows),
+            "dup_rows": int(dup_rows),
+            "dedup_rows": int(total_rows - dup_rows),
+            "null_geohash": int(null_geo),
+            "dedup_pv_intent": round(d_intent / d_pv * 100, 2),
+            "dedup_intent_buy": round(d_buy / d_intent * 100, 2),
+        },
         "funnel": [
             {"stage": "浏览", "value": int(pv)},
             {"stage": "意向（收藏或加购）", "value": int(fav + cart)},
@@ -149,6 +244,8 @@ FROM ub GROUP BY h ORDER BY h
                 "intent": int(r.intent),
                 "buy": int(r.buy),
                 "uv": int(r.uv),
+                "arpu": round(r.buy / r.uv, 2),
+                "arppu": round(r.buy / r.payers, 2) if r.payers else 0,
             }
             for r in daily.itertuples()
         ],
@@ -158,18 +255,47 @@ FROM ub GROUP BY h ORDER BY h
             "normal": {**rates(int(weekday["pv"].sum()), int(weekday["intent"].sum()), int(weekday["buy"].sum())),
                        "pv": int(weekday["pv"].sum()), "buy": int(weekday["buy"].sum())},
         },
+        "traffic": {
+            "peak_hour": int(hourly.loc[hourly["pv"].idxmax(), "h"]),
+            "peak_share": peak_share,
+            "pv_mult": round(double12["pv"] / weekday["pv"].mean(), 2),
+            "uv_mult": round(double12["uv"] / weekday["uv"].mean(), 2),
+            "buy_mult": round(double12["buy"] / weekday["buy"].mean(), 2),
+        },
         "gaps": [
             {"bucket": r.gap_bucket, "n": int(r.n), "share": round(r.n / gap_total * 100, 1)}
             for r in gaps.itertuples()
         ],
         "within10d": round(gaps[gaps["gap_bucket"].isin(["1-3天", "4-7天", "8-10天"])]["n"].sum() / gap_total * 100, 1),
-        "hourly": [{"hour": int(r.h), "pv": int(r.pv), "buy": int(r.buy)} for r in hourly.itertuples()],
+        "hourly": [
+            {"hour": int(r.h), "pv": round(r.pv), "uv": round(r.uv)}
+            for r in hourly.itertuples()
+        ],
+        "intent_mapping": [{"kind": r[0], "conv": r[2]} for r in mapping],
+        "freq": [
+            {"bucket": r.bucket, "buyers": int(r.buyers), "avg": float(r.avg_orders),
+             "share": round(r.buyers / freq_total * 100, 1)}
+            for r in freq.itertuples()
+        ],
+        "arpu": {
+            "normal": {"arpu": round(n_arpu, 2), "arppu": round(n_arppu, 2)},
+            "promo": {"arpu": round(p_arpu, 2), "arppu": round(p_arppu, 2)},
+        },
+        "rfm": {
+            "avg_r": avg_r,
+            "avg_f": avg_f,
+            "segments": [
+                {"label": label, "users": int(rfm_counts.get(k, 0)),
+                 "share": round(rfm_counts.get(k, 0) / rfm_total * 100, 1), "note": note}
+                for k, label, note in rfm_info
+            ],
+        },
     }
 
 
 def build_abtest() -> dict:
     if not AB_CSV.exists():
-        raise SystemExit(f"找不到数据文件：{AB_CSV}\nCookie Cats 数据应随仓库附带，请检查仓库是否完整。")
+        raise SystemExit(f"找不到数据文件：{AB_CSV}\nCookie Cats 数据随仓库附带，请检查仓库是否完整。")
     df = pd.read_csv(AB_CSV)
     a = df[df["version"] == "gate_30"]
     b = df[df["version"] == "gate_40"]
@@ -202,6 +328,7 @@ def build_abtest() -> dict:
             "ret7_b": round(r7_b / n2 * 100, 2),
             "median_rounds_a": float(a["sum_gamerounds"].median()),
             "median_rounds_b": float(b["sum_gamerounds"].median()),
+            "below_gate30": round((df["sum_gamerounds"] < 30).mean() * 100, 1),
         },
         "retention": [
             {"metric": "1 日留存", "a": round(r1_a / n1 * 100, 2), "b": round(r1_b / n2 * 100, 2),
