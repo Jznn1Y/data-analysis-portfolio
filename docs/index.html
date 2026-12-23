@@ -3,19 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>数据分析看板 · 电商转化漏斗与游戏 A/B 实验</title>
+<title>数据分析看板 · 电商用户行为与 A/B 实验</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23183b66'/%3E%3Crect x='6' y='17' width='5' height='9' rx='1.5' fill='%236fa8ff'/%3E%3Crect x='13.5' y='11' width='5' height='15' rx='1.5' fill='%23e08a2c'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%232e9b6b'/%3E%3C/svg%3E">
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script>if (!window.echarts) document.write('<script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"><\/script>');</script>
+<script>if (!window.echarts) document.write('<script src="https://unpkg.com/echarts@5.5.0/dist/echarts.min.js"><\/script>');</script>
 <style>
   :root {
-    --bg: #f4f6f9;
+    --bg: #f2f5f9;
     --card: #ffffff;
-    --ink: #1b2431;
-    --sub: #6b7787;
-    --line: #e6eaf0;
+    --ink: #172233;
+    --body: #334155;
+    --muted: #6c7a8e;
+    --faint: #9aa7b8;
+    --line: #e2e8f0;
+    --primary: #2457c5;
     --blue: #2f6fd0;
-    --orange: #ef8a3c;
-    --green: #2fa36b;
-    --red: #d05252;
+    --green: #2e9b6b;
+    --amber: #e08a2c;
+    --red: #c64a4a;
+    --teal: #2b8c82;
+    --gold: #d9a441;
+    --violet: #6c5ce7;
+    --slate: #8a98ab;
+    --shadow: 0 1px 2px rgba(16, 38, 74, .04), 0 8px 24px rgba(16, 38, 74, .05);
+    --radius: 14px;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -23,434 +35,896 @@
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
   a { color: inherit; }
-  .nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-  .nav a {
-    font-size: 12.5px; text-decoration: none; color: var(--sub);
-    padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px;
-    background: #fff; transition: color .15s, border-color .15s, background .15s;
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 22px; }
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+    background:
+      radial-gradient(circle at 84% 8%, rgba(98, 154, 255, .38), transparent 42%),
+      linear-gradient(118deg, #0f2544 0%, #183b66 56%, #1f4e8c 100%);
+    padding: 34px 0 30px;
   }
-  .nav a:hover { color: var(--blue); border-color: var(--blue); background: #f7faff; }
-  section { scroll-margin-top: 20px; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
-  header.top { padding: 6px 0 22px; }
-  .eyebrow { font-size: 12px; letter-spacing: .16em; color: var(--sub); text-transform: uppercase; }
-  h1 { font-size: 26px; margin: 8px 0 10px; letter-spacing: -.3px; }
-  .lede { color: var(--sub); font-size: 14px; line-height: 1.7; max-width: 860px; margin: 0; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -130px;
+    bottom: -210px;
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 0 0 60px rgba(255, 255, 255, .03), 0 0 0 130px rgba(255, 255, 255, .02);
+    pointer-events: none;
+  }
+  .hero .wrap { position: relative; z-index: 1; }
+  .eyebrow { font-size: 11.5px; letter-spacing: .18em; color: rgba(255, 255, 255, .6); text-transform: uppercase; }
+  .hero h1 { font-size: 29px; line-height: 1.3; margin: 10px 0 8px; letter-spacing: -.4px; }
+  .lede { margin: 0; max-width: 760px; font-size: 13.5px; line-height: 1.75; color: rgba(255, 255, 255, .78); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .chip {
-    font-size: 12px; color: #41505f; background: #fff; border: 1px solid var(--line);
-    border-radius: 999px; padding: 5px 12px;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, .85);
+    background: rgba(255, 255, 255, .09);
+    border: 1px solid rgba(255, 255, 255, .17);
+    border-radius: 999px;
+    padding: 5px 12px;
   }
-  section { margin-top: 30px; }
-  .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
-  .sec-head h2 { font-size: 17px; margin: 0; }
-  .sec-head .tag { font-size: 12px; color: #fff; background: var(--blue); border-radius: 4px; padding: 2px 8px; }
-  .sec-note { color: var(--sub); font-size: 13px; margin: 6px 0 16px; line-height: 1.65; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .nav a {
+    font-size: 12px;
+    text-decoration: none;
+    color: rgba(255, 255, 255, .88);
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 999px;
+    padding: 6px 14px;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .nav a:hover { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .42); }
+
+  .section { margin-top: 30px; scroll-margin-top: 16px; }
+  .sec-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+  .sec-no {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+    color: #c3d2e8;
+    letter-spacing: -1px;
+  }
+  .sec-title h2 { margin: 0; font-size: 21px; letter-spacing: -.3px; line-height: 1.35; }
+  .sec-title p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .tag {
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--primary);
+    background: #e9f0fc;
+    border: 1px solid #d3e0f7;
+    border-radius: 999px;
+    padding: 4px 11px;
+    white-space: nowrap;
+  }
+
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kpi {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    padding: 14px 16px 15px; position: relative; overflow: hidden;
+    position: relative;
+    overflow: hidden;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 15px 15px 14px 18px;
+    box-shadow: var(--shadow);
   }
-  .kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--blue); opacity: .85; }
-  .kpi.green::before { background: var(--green); }
-  .kpi.orange::before { background: var(--orange); }
-  .kpi .k { font-size: 12.5px; color: var(--sub); }
-  .kpi .v { font-size: 25px; font-weight: 600; margin-top: 6px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
-  .kpi .u { font-size: 12px; color: var(--sub); font-weight: 400; margin-left: 3px; }
-  .kpi .d { font-size: 12px; color: var(--sub); margin-top: 5px; }
-  .grid { display: grid; gap: 14px; margin-top: 14px; }
+  .kpi::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent, var(--blue));
+  }
+  .kpi.blue { --accent: var(--blue); }
+  .kpi.green { --accent: var(--green); }
+  .kpi.amber { --accent: var(--amber); }
+  .kpi.teal { --accent: var(--teal); }
+  .kpi.violet { --accent: var(--violet); }
+  .kpi.red { --accent: var(--red); }
+  .kpi.slate { --accent: var(--slate); }
+  .kpi .k { font-size: 12px; color: var(--muted); letter-spacing: .01em; }
+  .kpi .v {
+    margin-top: 7px;
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -.5px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .v.small { font-size: 19px; letter-spacing: -.2px; }
+  .kpi .v .u { margin-left: 4px; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .kpi .d { margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+
+  .note-strip {
+    margin-top: 12px;
+    background: #f8fafd;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .note-strip b { color: var(--body); font-weight: 600; }
+
+  .block { margin-top: 22px; scroll-margin-top: 16px; }
+  .block-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .block-head .bar { width: 3px; height: 15px; border-radius: 2px; background: var(--primary); }
+  .block-head h3 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.1px; }
+  .block-head span { font-size: 12px; color: var(--faint); margin-left: 2px; }
+
+  .grid { display: grid; gap: 14px; }
   .g2 { grid-template-columns: 1fr 1fr; }
   .g32 { grid-template-columns: 1.35fr 1fr; }
-  @media (max-width: 900px) { .g2, .g32 { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 6px;
-          transition: box-shadow .18s ease, border-color .18s ease; }
-  .card:hover { box-shadow: 0 6px 20px rgba(27, 36, 49, .07); border-color: #d8dee8; }
-  .card h3 { font-size: 14px; margin: 2px 0 2px; font-weight: 600; }
-  .card .cap { font-size: 12px; color: var(--sub); margin: 0 0 6px; line-height: 1.6; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px 10px;
+    box-shadow: var(--shadow);
+    transition: box-shadow .18s ease, border-color .18s ease, transform .18s ease;
+  }
+  .card:hover { box-shadow: 0 2px 4px rgba(16, 38, 74, .04), 0 14px 32px rgba(16, 38, 74, .08); border-color: #d5deea; }
+  .card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .card h3::before { content: ""; width: 4px; height: 13px; border-radius: 2px; background: var(--card-accent, var(--blue)); }
+  .card .cap { margin: 6px 0 8px; font-size: 12px; line-height: 1.65; color: var(--muted); min-height: 38px; }
   .chart { width: 100%; height: 300px; }
-  .chart.tall { height: 340px; }
-  .insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
-  .insight { background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 10px; padding: 13px 15px; }
-  .insight b { display: block; font-size: 13.5px; margin-bottom: 5px; }
-  .insight p { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.7; }
-  footer { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12.5px; line-height: 1.8; }
-  code { background: #eef1f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-  .err { background: #fff4f4; border: 1px solid #f0c9c9; color: #a33; padding: 12px 14px; border-radius: 8px; font-size: 13px; }
+  .chart.tall { height: 320px; }
+
+  .insights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  .insights.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .insight {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 15px 16px 14px;
+    box-shadow: var(--shadow);
+  }
+  .insight::before {
+    content: "";
+    display: block;
+    width: 22px;
+    height: 3px;
+    border-radius: 2px;
+    margin-bottom: 10px;
+    background: var(--insight-accent, var(--blue));
+  }
+  .insight:nth-child(4n+2) { --insight-accent: var(--green); }
+  .insight:nth-child(4n+3) { --insight-accent: var(--amber); }
+  .insight:nth-child(4n+4) { --insight-accent: var(--teal); }
+  .insight b { display: block; margin-bottom: 6px; font-size: 13.5px; color: var(--ink); }
+  .insight p { margin: 0; font-size: 12.5px; line-height: 1.72; color: var(--muted); }
+
+  footer {
+    margin-top: 36px;
+    padding: 20px 0 46px;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  footer code { color: var(--muted); }
+  code { background: #eef2f8; padding: 1px 5px; border-radius: 4px; font-size: 11.5px; }
+  .err {
+    margin-top: 20px;
+    background: #fff4f4;
+    border: 1px solid #f0c9c9;
+    color: #a33;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+
+  @media (max-width: 1080px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .g2, .g32 { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 24px; }
+    .sec-no { font-size: 32px; }
+    .tag { margin-left: 0; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 0 16px; }
+    .kpis, .kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .insights, .insights.three { grid-template-columns: 1fr; }
+    .chart, .chart.tall { height: 270px; }
+    .card { padding: 14px 14px 8px; }
+    .kpi .v { font-size: 22px; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="eyebrow">Data Analysis Dashboard</div>
-    <h1>电商转化漏斗与游戏 A/B 实验看板</h1>
-    <p class="lede">
-      两个项目共用一套看板逻辑：先定口径，再看指标，最后落到业务动作。所有数字由 <code>analysis/build_dashboard.py</code>
-      从原始数据聚合生成，与各项目 README 中的数字一一对应，可复现。
-    </p>
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Data Analysis · Portfolio Dashboard</div>
+    <h1>电商用户行为与 A/B 实验分析看板</h1>
+    <p class="lede">淘宝用户行为数据（2014.11.18–12.18，1,225 万条）与 Cookie Cats 实验（90,189 名玩家）的核心指标、分布与结论。</p>
     <div class="chips">
-      <span class="chip">淘宝用户行为 · 1,225 万条 · 2014.11.18–12.18</span>
-      <span class="chip">Cookie Cats 实验 · 90,189 名新玩家</span>
-      <span class="chip">更新方式：本地跑脚本后推送</span>
+      <span class="chip">淘宝用户行为 · 12,256,906 条 · 10,000 用户</span>
+      <span class="chip">Cookie Cats · 90,189 名玩家</span>
+      <span class="chip">ECharts 5 · 静态看板</span>
     </div>
     <nav class="nav">
-      <a href="#eco">↓ 电商转化漏斗</a>
-      <a href="#ab">↓ Cookie Cats 实验</a>
-      <a href="#method">口径与方法</a>
+      <a href="#flow">流量与时段</a>
+      <a href="#conv">转化路径</a>
+      <a href="#consume">消费与复购</a>
+      <a href="#value">用户价值</a>
+      <a href="#ab">Cookie Cats 实验</a>
     </nav>
-  </header>
+  </div>
+</header>
 
+<div class="wrap">
   <div id="boot"></div>
 
   <section id="eco">
-    <div class="sec-head"><h2>一、电商用户行为转化</h2><span class="tag">商务分析</span></div>
-    <p class="sec-note">
-      口径：漏斗按<strong>行为次数</strong>计（与天池官方口径一致），收藏与加购合并为「意向」——两者没有先后顺序，分开做四层漏斗会出现后一环高于前一环。
-    </p>
+    <div class="sec-head">
+      <div class="sec-no">01</div>
+      <div class="sec-title">
+        <h2>电商用户行为分析</h2>
+        <p>阿里天池 · 淘宝用户购物行为 · 2014.11.18–12.18</p>
+      </div>
+      <span class="tag">业务分析</span>
+    </div>
+
     <div class="kpis" id="eco-kpi"></div>
+    <div class="note-strip" id="eco-quality"></div>
 
-    <div class="grid g32">
-      <div class="card">
-        <h3>转化漏斗</h3>
-        <p class="cap">横轴为对数刻度（否则购买环节几乎不可见）。右侧标注为环节量与相对上一步的转化率。</p>
-        <div class="chart tall" id="c-funnel"></div>
-      </div>
-      <div class="card">
-        <h3>关键转化率</h3>
-        <p class="cap">瓶颈在「浏览→意向」这一段：多数浏览没有形成兴趣，而一旦形成意向，五分之一会买。</p>
-        <div class="chart tall" id="c-rates"></div>
+    <div class="block" id="flow">
+      <div class="block-head"><span class="bar"></span><h3>流量与时段</h3><span>日趋势 · 小时分布</span></div>
+      <div class="grid g32">
+        <div class="card">
+          <h3>日浏览量与购买</h3>
+          <p class="cap" id="cap-trend">12-12 浏览 641,507 次、购买 15,251 次；浏览为平日 1.76 倍，购买为 4.36 倍。</p>
+          <div class="chart" id="c-trend"></div>
+        </div>
+        <div class="card">
+          <h3>时段分布</h3>
+          <p class="cap" id="cap-hour">按天取平均的每小时浏览与访客。19–22 点贡献 31.5% 的浏览，21 点为高峰。</p>
+          <div class="chart" id="c-hour"></div>
+        </div>
       </div>
     </div>
 
-    <div class="grid">
-      <div class="card">
-        <h3>日趋势：浏览量、独立访客与购买</h3>
-        <p class="cap">双十二当天（12-12）购买量出现尖峰，浏览量并未同步放大——大促主要促成既有意向的转化。</p>
-        <div class="chart" id="c-trend"></div>
+    <div class="block" id="conv">
+      <div class="block-head"><span class="bar"></span><h3>转化路径</h3><span>漏斗 · 大促 · 加购与收藏</span></div>
+      <div class="grid g32">
+        <div class="card">
+          <h3>转化漏斗</h3>
+          <p class="cap">收藏与加购合并为「意向」，漏斗按行为次数计；横轴为对数刻度。</p>
+          <div class="chart tall" id="c-funnel"></div>
+        </div>
+        <div class="card">
+          <h3>关键转化率</h3>
+          <p class="cap" id="cap-rates">浏览→意向 5.07%，意向→购买 20.51%，整体浏览→购买 1.04%。</p>
+          <div class="chart tall" id="c-rates"></div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card">
+          <h3>双十二与平日转化对比</h3>
+          <p class="cap" id="cap-d12">意向→购买从平日 19.04% 升至 43.63%；浏览→意向从 5.05% 升至 5.45%。</p>
+          <div class="chart" id="c-d12"></div>
+        </div>
+        <div class="card">
+          <h3>加购与收藏的成交转化</h3>
+          <p class="cap" id="cap-intent">同一 user-item 去重后，加购最终成交 21.53%，收藏成交 5.22%。</p>
+          <div class="chart" id="c-intent"></div>
+        </div>
       </div>
     </div>
 
-    <div class="grid g2">
-      <div class="card">
-        <h3>双十二 vs 平日</h3>
-        <p class="cap">同一口径下比较，意向→购买从 19.04% 升到 43.63%，而浏览→意向只从 5.05% 升到 5.45%。</p>
-        <div class="chart" id="c-d12"></div>
-      </div>
-      <div class="card">
-        <h3>复购间隔分布</h3>
-        <p class="cap">相邻两次购买日的间隔。10 天内累计占比是召回动作最有效的窗口。</p>
-        <div class="chart" id="c-gap"></div>
+    <div class="block" id="consume">
+      <div class="block-head"><span class="bar"></span><h3>消费与复购</h3><span>ARPU / ARPPU · 购买次数</span></div>
+      <div class="grid g2">
+        <div class="card">
+          <h3>ARPU 与 ARPPU 日趋势</h3>
+          <p class="cap" id="cap-arpu">数据无金额字段，以购买次数 / 人近似。平日 ARPU 0.54、ARPPU 2.32；双十二升至 1.98 与 3.91。</p>
+          <div class="chart" id="c-arpu"></div>
+        </div>
+        <div class="card">
+          <h3>购买次数分布</h3>
+          <p class="cap" id="cap-freq">8,886 名购买用户中，58.6% 购买不超过 10 次；50 次以上的 287 人平均购买 79.5 次。</p>
+          <div class="chart" id="c-freq"></div>
+        </div>
       </div>
     </div>
 
-    <div class="grid">
-      <div class="card">
-        <h3>行为时段分布</h3>
-        <p class="cap">按小时汇总的浏览量，用于判断投放与触达的时间窗口。</p>
-        <div class="chart" id="c-hour"></div>
+    <div class="block" id="value">
+      <div class="block-head"><span class="bar"></span><h3>用户价值</h3><span>复购间隔 · RFM 分层</span></div>
+      <div class="grid g2">
+        <div class="card">
+          <h3>复购间隔分布</h3>
+          <p class="cap" id="cap-gap">相邻两次购买日的间隔。10 天内累计占比 93.4%，首购后 10 天是主要复购窗口。</p>
+          <div class="chart" id="c-gap"></div>
+        </div>
+        <div class="card">
+          <h3>RFM 用户分层</h3>
+          <p class="cap" id="cap-rfm">按最近购买间隔 5.81 天、购买次数 13.53 次划分四类用户，覆盖 8,886 名购买用户。</p>
+          <div class="chart" id="c-rfm"></div>
+        </div>
       </div>
     </div>
 
     <div class="insights" id="eco-insight"></div>
   </section>
 
-  <section id="ab">
-    <div class="sec-head"><h2>二、Cookie Cats 关卡 A/B 实验</h2><span class="tag">实验推断</span></div>
-    <p class="sec-note">
-      实验问题：把第一个付费门槛从第 30 关挪到第 40 关，玩家会不会玩得更久。指标为 1 日与 7 日留存，检验为双比例 z 检验（双侧）。
-    </p>
-    <div class="kpis" id="ab-kpi"></div>
+  <section id="ab" class="section">
+    <div class="sec-head">
+      <div class="sec-no">02</div>
+      <div class="sec-title">
+        <h2>Cookie Cats 关卡 A/B 实验</h2>
+        <p>Kaggle · Mobile Games A/B Testing · 90,189 名新玩家</p>
+      </div>
+      <span class="tag">实验推断</span>
+    </div>
 
-    <div class="grid g2">
+    <div class="kpis four" id="ab-kpi"></div>
+
+    <div class="grid g2" style="margin-top:16px">
       <div class="card">
         <h3>留存率对比</h3>
-        <p class="cap">1 日留存差异不显著（p=0.074），7 日留存差异显著（p≈0.0016），伤害发生在玩家越过关卡之后。</p>
+        <p class="cap" id="cap-ret">7 日留存 19.02% → 18.20%（p=0.0016）；1 日留存 44.82% → 44.23%（p=0.074）。</p>
         <div class="chart" id="c-ret"></div>
       </div>
       <div class="card">
-        <h3>分流均衡性检查</h3>
-        <p class="cap">实验前应先确认分流比例。两组偏差不大，但卡方检验显著，真实项目里应交由工程侧排查分流日志。</p>
+        <h3>分流比例</h3>
+        <p class="cap" id="cap-split">gate_30 占 49.56%、gate_40 占 50.44%，卡方检验 p=0.0086，属于轻微失衡。</p>
         <div class="chart" id="c-split"></div>
       </div>
     </div>
 
-    <div class="grid">
+    <div class="grid" style="margin-top:14px">
       <div class="card">
         <h3>按累计回合数分层的 7 日留存</h3>
-        <p class="cap">差异集中在 41–99 回合的玩家身上，正好是实验组撞到第一个门槛的区间。回合数由分组之后产生，只能作为线索，不是因果证据。</p>
+        <p class="cap">41–99 回合玩家的两组差距最大，这部分玩家刚开始深入游戏并遇到第一个付费门槛。</p>
         <div class="chart tall" id="c-layer"></div>
       </div>
     </div>
 
-    <div class="insights" id="ab-insight"></div>
+    <div class="insights three" id="ab-insight"></div>
   </section>
 
-  <footer id="method">
-    数据来源：阿里云天池「淘宝用户购物行为」公开数据集；Kaggle「Mobile Games A/B Testing – Cookie Cats」。<br>
-    看板仅用于作品展示，不包含任何真实企业与个人信息。图表由 ECharts 渲染，数据见 <code>docs/data.json</code>，
-    生成脚本见 <code>analysis/build_dashboard.py</code>。口径细节与结论边界请以各项目 README 为准。
+  <footer>
+    数据来源：阿里天池「淘宝用户购物行为」（2014-11-18 至 2014-12-18）；Kaggle「Mobile Games A/B Testing – Cookie Cats」。<br>
+    图表由 ECharts 渲染，数据见 <code>docs/data.json</code>，生成脚本见 <code>analysis/build_dashboard.py</code>。
   </footer>
 </div>
 
 <script>
+const C = {
+  blue: "#2F6FD0", green: "#2E9B6B", amber: "#E08A2C", red: "#C64A4A",
+  teal: "#2B8C82", gold: "#D9A441", violet: "#6C5CE7", slate: "#8A98AB",
+  ink: "#172233", body: "#334155", muted: "#6C7A8E", faint: "#9AA7B8", grid: "#EEF2F7", axis: "#DDE4EA"
+};
 const fmt = n => (n === undefined || n === null) ? "-" : Number(n).toLocaleString("zh-CN");
-const pct = n => (n === undefined || n === null) ? "-" : Number(n).toFixed(2) + "%";
-const axisStyle = { axisLine: { lineStyle: { color: "#dfe4ec" } }, axisLabel: { color: "#6b7787", fontSize: 11 },
-                    splitLine: { lineStyle: { color: "#eef1f6" } } };
-const baseGrid = { left: 8, right: 18, top: 28, bottom: 6, containLabel: true };
+const num2 = n => (n === undefined || n === null) ? "-" : Number(n).toFixed(2);
+const p4 = n => Number(n).toFixed(4);
+const axisX = {
+  axisLine: { lineStyle: { color: C.axis } },
+  axisTick: { show: false },
+  axisLabel: { color: C.muted, fontSize: 11 },
+  splitLine: { show: false }
+};
+const axisY = {
+  axisLine: { show: false },
+  axisTick: { show: false },
+  axisLabel: { color: C.muted, fontSize: 11 },
+  splitLine: { lineStyle: { color: C.grid } },
+  nameTextStyle: { color: C.faint, fontSize: 11 }
+};
+const legendBase = {
+  itemWidth: 10, itemHeight: 10, itemGap: 14, icon: "roundRect",
+  textStyle: { color: C.muted, fontSize: 11 }
+};
+const tipBase = {
+  backgroundColor: "rgba(23,34,51,.94)", borderWidth: 0, confine: true,
+  padding: [8, 11], textStyle: { color: "#fff", fontSize: 12 }
+};
 
-function card(k, v, unit, desc, tone) {
-  return `<div class="kpi ${tone || ""}"><div class="k">${k}</div>
-    <div class="v">${v}${unit ? `<span class="u">${unit}</span>` : ""}</div>
-    ${desc ? `<div class="d">${desc}</div>` : ""}</div>`;
+function card(k, v, unit, desc, tone, small) {
+  return `<div class="kpi ${tone || ""}">
+    <div class="k">${k}</div>
+    <div class="v${small ? " small" : ""}">${v}${unit ? `<span class="u">${unit}</span>` : ""}</div>
+    ${desc ? `<div class="d">${desc}</div>` : ""}
+  </div>`;
 }
 
-function init(id) { return echarts.init(document.getElementById(id), null, { renderer: "canvas" }); }
+function init(id) {
+  return echarts.init(document.getElementById(id), null, { renderer: "canvas" });
+}
 
 function insight(el, items) {
-  document.getElementById(el).innerHTML = items.map(i => `<div class="insight"><b>${i.t}</b><p>${i.p}</p></div>`).join("");
+  document.getElementById(el).innerHTML = items.map(i =>
+    `<div class="insight"><b>${i.t}</b><p>${i.p}</p></div>`).join("");
+}
+
+function cap(id, html) {
+  document.getElementById(id).innerHTML = html;
 }
 
 fetch("data.json").then(r => r.text()).then(t => {
   const D = JSON.parse(t);
   renderEco(D.ecommerce);
   renderAB(D.abtest);
-  window.addEventListener("resize", () => echarts.getInstanceByDom && document.querySelectorAll(".chart").forEach(el => {
-    const c = echarts.getInstanceByDom(el); if (c) c.resize();
-  }));
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".chart").forEach(el => {
+      const c = echarts.getInstanceByDom(el);
+      if (c) c.resize();
+    });
+  });
 }).catch(err => {
   document.getElementById("boot").innerHTML =
-    `<div class="err">看板数据没加载出来：${err.message}<br>
-     若在本地直接双击打开 HTML，浏览器会拦截读取 JSON 的请求。请在本目录起一个静态服务，例如
-     <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000</code>。</div>`;
+    `<div class="err">看板数据未能加载：${err.message}<br>请通过静态服务访问，例如在项目根目录运行
+     <code>python -m http.server 8000</code>，再打开 <code>http://localhost:8000/docs/</code>。</div>`;
 });
 
 function renderEco(e) {
   document.getElementById("eco-kpi").innerHTML = [
-    card("浏览量（次）", fmt(e.kpi.pv)),
-    card("意向（次）", fmt(e.kpi.intent), "", `收藏或加购；其中加购 ${fmt(e.kpi.cart)}、收藏 ${fmt(e.kpi.fav)}`),
-    card("购买量（次）", fmt(e.kpi.buy), "", `浏览→购买 ${pct(e.kpi.pv_buy)}`, "green"),
-    card("购买用户（人）", fmt(e.kpi.buyer), "", `独立访客 ${fmt(e.kpi.uv)} 人`),
-    card("复购率", pct(e.kpi.repeat_rate), "", "两天及以上有购买的用户占比", "orange"),
-    card("统计区间", e.kpi.days + " 天", "", "2014-11-18 至 2014-12-18"),
+    card("浏览量", fmt(e.kpi.pv), "次", `日均 ${fmt(Math.round(e.kpi.pv / e.kpi.days))} 次`, "blue"),
+    card("意向行为", fmt(e.kpi.intent), "次", `加购 ${fmt(e.kpi.cart)} · 收藏 ${fmt(e.kpi.fav)}`, "amber"),
+    card("购买量", fmt(e.kpi.buy), "次", `浏览→购买 ${num2(e.kpi.pv_buy)}%`, "green"),
+    card("购买用户", fmt(e.kpi.buyer), "人", `独立访客 ${fmt(e.kpi.uv)} 人`, "teal"),
+    card("复购率", num2(e.kpi.repeat_rate), "%", "两天及以上有购买的用户占比", "violet"),
+    card("统计区间", e.kpi.days, "天", "2014.11.18–12.18", "slate")
   ].join("");
 
-  // 漏斗
-  const f = init("c-funnel");
-  const labels = e.funnel.map(x => x.stage);
-  const vals = e.funnel.map(x => x.value);
-  const conv = [
-    "100%",
-    (vals[1] / vals[0] * 100).toFixed(2) + "%",
-    (vals[2] / vals[1] * 100).toFixed(2) + "%",
-  ];
-  const stepName = ["浏览（起点）", "浏览→意向", "意向→购买"];
-  f.setOption({
-    grid: { ...baseGrid, left: 110, right: 96 },
-    xAxis: { type: "log", min: 10000, ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 11, formatter: v => v >= 1e6 ? (v / 1e6) + "M" : (v / 1e3) + "K" } },
-    yAxis: { type: "category", data: labels, inverse: true, ...axisStyle },
-    series: [{
-      type: "bar", barWidth: 26,
-      data: vals.map((v, i) => ({
-        value: v,
-        itemStyle: { color: ["#2f6fd0", "#ef8a3c", "#2fa36b"][i], borderRadius: [0, 4, 4, 0] },
-      })),
-      label: { show: true, position: "right", formatter: p => fmt(p.value) + "  " + conv[p.dataIndex], color: "#41505f", fontSize: 12 },
-    }],
-    tooltip: { trigger: "item", formatter: p => `${p.name}<br>${fmt(p.value)} 次<br>${stepName[p.dataIndex]}：${conv[p.dataIndex]}` },
+  document.getElementById("eco-quality").innerHTML =
+    `<b>数据检查</b>　共 ${fmt(e.quality.rows)} 条记录、10,000 名用户；同用户-商品-行为-小时的重复记录 ${fmt(e.quality.dup_rows)} 条，去重后 ${fmt(e.quality.dedup_rows)} 条。
+     主分析沿用天池行为次数口径，去重后浏览→意向 ${num2(e.quality.dedup_pv_intent)}%、意向→购买 ${num2(e.quality.dedup_intent_buy)}%，漏斗方向一致。`;
+
+  const dates = e.daily.map(d => d.date);
+  const imSorted = [...e.intent_mapping].sort((a, b) => b.conv - a.conv);
+  const freqLe10 = e.freq.slice(0, 3).reduce((s, x) => s + x.share, 0);
+  const freqTop = e.freq[e.freq.length - 1];
+  cap("cap-trend", `12-12 浏览 ${fmt(e.double12.promo.pv)} 次、购买 ${fmt(e.double12.promo.buy)} 次；浏览为平日 ${e.traffic.pv_mult} 倍，购买为 ${e.traffic.buy_mult} 倍。`);
+  cap("cap-hour", `按天取平均的每小时浏览与访客。19–22 点贡献 ${e.traffic.peak_share}% 的浏览，${e.traffic.peak_hour} 点为高峰。`);
+  cap("cap-rates", `浏览→意向 ${num2(e.rates.pv_intent)}%，意向→购买 ${num2(e.rates.intent_buy)}%，整体浏览→购买 ${num2(e.rates.pv_buy)}%。`);
+  cap("cap-d12", `意向→购买从平日 ${num2(e.double12.normal.intent_buy)}% 升至 ${num2(e.double12.promo.intent_buy)}%；浏览→意向从 ${num2(e.double12.normal.pv_intent)}% 升至 ${num2(e.double12.promo.pv_intent)}%。`);
+  cap("cap-intent", `同一 user-item 去重后，${imSorted.map(x => `${x.kind}最终成交 ${num2(x.conv)}%`).join("，")}。`);
+  cap("cap-arpu", `数据无金额字段，以购买次数 / 人近似。平日 ARPU ${num2(e.arpu.normal.arpu)}、ARPPU ${num2(e.arpu.normal.arppu)}；双十二升至 ${num2(e.arpu.promo.arpu)} 与 ${num2(e.arpu.promo.arppu)}。`);
+  cap("cap-freq", `${fmt(e.kpi.buyer)} 名购买用户中，${freqLe10.toFixed(1)}% 购买不超过 10 次；${freqTop.bucket}的 ${fmt(freqTop.buyers)} 人平均购买 ${freqTop.avg} 次。`);
+  cap("cap-gap", `相邻两次购买日的间隔。10 天内累计占比 ${e.within10d}%，首购后 10 天是主要复购窗口。`);
+  cap("cap-rfm", `按最近购买间隔 ${e.rfm.avg_r} 天、购买次数 ${e.rfm.avg_f} 次划分四类用户，覆盖 ${fmt(e.kpi.buyer)} 名购买用户。`);
+
+  const t = init("c-trend");
+  const promoIdx = dates.indexOf("12-12");
+  t.setOption({
+    grid: { left: 8, right: 12, top: 38, bottom: 6, containLabel: true },
+    legend: { ...legendBase, left: "center", top: 0, data: ["浏览量", "购买量"] },
+    tooltip: {
+      ...tipBase, trigger: "axis", axisPointer: { type: "line", lineStyle: { color: "#C9D4E4", type: "dashed" } },
+      formatter: ps => {
+        const d = e.daily[ps[0].dataIndex];
+        return `<b>${d.date}</b><br>浏览量 ${fmt(d.pv)}<br>独立访客 ${fmt(d.uv)}<br>购买量 ${fmt(d.buy)}`;
+      }
+    },
+    xAxis: { type: "category", data: dates, boundaryGap: false, ...axisX, axisLabel: { ...axisX.axisLabel, fontSize: 10.5, interval: 2 } },
+    yAxis: [
+      { type: "value", name: "浏览量", ...axisY, axisLabel: { ...axisY.axisLabel, formatter: v => v >= 10000 ? (v / 10000) + "万" : v } },
+      { type: "value", name: "购买量", ...axisY, splitLine: { show: false }, axisLabel: { ...axisY.axisLabel, formatter: v => v >= 10000 ? (v / 10000) + "万" : v } }
+    ],
+    series: [
+      {
+        name: "浏览量", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.pv),
+        lineStyle: { width: 2.5, color: C.blue },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: "rgba(47,111,208,.22)" }, { offset: 1, color: "rgba(47,111,208,0)" }
+        ]) },
+        markLine: promoIdx >= 0 ? {
+          silent: true, symbol: "none", data: [{ xAxis: promoIdx }],
+          lineStyle: { color: C.red, type: "dashed", width: 1 },
+          label: { formatter: "双十二", color: C.red, fontSize: 11, position: "insideEndTop", rotate: 0 }
+        } : undefined
+      },
+      {
+        name: "购买量", type: "bar", yAxisIndex: 1, data: e.daily.map(d => d.buy),
+        barWidth: "46%", itemStyle: { color: "rgba(46,155,107,.55)", borderRadius: [3, 3, 0, 0] }
+      }
+    ]
   });
 
-  // 关键转化率
+  const h = init("c-hour");
+  h.setOption({
+    grid: { left: 8, right: 10, top: 38, bottom: 6, containLabel: true },
+    legend: { ...legendBase, left: "center", top: 0, data: ["日均浏览", "日均访客"] },
+    tooltip: {
+      ...tipBase, trigger: "axis",
+      formatter: ps => {
+        const x = e.hourly[ps[0].dataIndex];
+        return `<b>${String(x.hour).padStart(2, "0")}:00</b><br>日均浏览 ${fmt(x.pv)}<br>日均访客 ${fmt(x.uv)}`;
+      }
+    },
+    xAxis: {
+      type: "category", data: e.hourly.map(x => String(x.hour).padStart(2, "0")), ...axisX,
+      axisLabel: { ...axisX.axisLabel, fontSize: 10, interval: 1 }
+    },
+    yAxis: [
+      { type: "value", name: "日均浏览", ...axisY, axisLabel: { ...axisY.axisLabel, formatter: v => v >= 10000 ? (v / 10000) + "万" : v } },
+      { type: "value", name: "日均访客", ...axisY, splitLine: { show: false }, axisLabel: { ...axisY.axisLabel, formatter: v => v >= 1000 ? (v / 1000) + "k" : v } }
+    ],
+    series: [
+      {
+        name: "日均浏览", type: "bar", data: e.hourly.map(x => x.pv), barWidth: "58%",
+        itemStyle: { color: "rgba(47,111,208,.78)", borderRadius: [3, 3, 0, 0] },
+        markArea: {
+          silent: true, itemStyle: { color: "rgba(217,164,65,.12)" },
+          data: [[{ xAxis: "19" }, { xAxis: "22" }]]
+        }
+      },
+      {
+        name: "日均访客", type: "line", yAxisIndex: 1, data: e.hourly.map(x => x.uv),
+        smooth: true, symbol: "circle", symbolSize: 4,
+        lineStyle: { width: 2, color: C.amber }, itemStyle: { color: C.amber }
+      }
+    ]
+  });
+
+  const f = init("c-funnel");
+  const stages = e.funnel;
+  const vals = stages.map(x => x.value);
+  const conv = ["100%", (vals[1] / vals[0] * 100).toFixed(2) + "%", (vals[2] / vals[1] * 100).toFixed(2) + "%"];
+  const stepNames = ["浏览（起点）", "浏览→意向", "意向→购买"];
+  f.setOption({
+    grid: { left: 12, right: 132, top: 18, bottom: 14, containLabel: true },
+    tooltip: {
+      ...tipBase, trigger: "item",
+      formatter: p => `${stages[p.dataIndex].stage}<br>${fmt(p.value)} 次 · ${stepNames[p.dataIndex]} ${conv[p.dataIndex]}`
+    },
+    xAxis: {
+      type: "log", min: 10000, ...axisX, axisLine: { show: false },
+      axisLabel: { color: C.muted, fontSize: 11, formatter: v => v >= 1e6 ? (v / 1e6) + "M" : (v / 1e3) + "K" }
+    },
+    yAxis: {
+      type: "category", data: stages.map(x => x.stage), inverse: true, ...axisX,
+      axisLine: { show: false }, axisLabel: { color: C.ink, fontSize: 12 }
+    },
+    series: [{
+      type: "bar", barWidth: 24, showBackground: true,
+      backgroundStyle: { color: "#F3F6FA", borderRadius: 6 },
+      data: vals.map((v, i) => ({
+        value: v, itemStyle: { color: [C.blue, C.amber, C.green][i], borderRadius: [0, 6, 6, 0] }
+      })),
+      label: {
+        show: true, position: "right", color: C.body, fontSize: 11.5,
+        formatter: p => `${fmt(p.value)}${p.dataIndex ? "　" + conv[p.dataIndex] : ""}`
+      }
+    }]
+  });
+
   const r = init("c-rates");
   r.setOption({
-    grid: { ...baseGrid, top: 16 },
-    xAxis: { type: "value", max: 25, ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
-    yAxis: { type: "category", data: ["浏览→购买", "意向→购买", "浏览→意向"], ...axisStyle },
+    grid: { left: 12, right: 54, top: 16, bottom: 16, containLabel: true },
+    tooltip: { ...tipBase, trigger: "item", formatter: p => `${p.name}：${p.value}%` },
+    xAxis: {
+      type: "value", max: 25, ...axisX, axisLine: { show: false },
+      axisLabel: { ...axisX.axisLabel, formatter: "{value}%" }
+    },
+    yAxis: {
+      type: "category", data: ["浏览→意向", "意向→购买", "浏览→购买"], inverse: true, ...axisX,
+      axisLine: { show: false }, axisLabel: { color: C.ink, fontSize: 12 }
+    },
     series: [{
-      type: "bar", barWidth: 22,
+      type: "bar", barWidth: 22, showBackground: true,
+      backgroundStyle: { color: "#F3F6FA", borderRadius: 5 },
       data: [
-        { value: e.rates.pv_buy, itemStyle: { color: "#9aa7b6" } },
-        { value: e.rates.intent_buy, itemStyle: { color: "#2fa36b" } },
-        { value: e.rates.pv_intent, itemStyle: { color: "#2f6fd0" } },
+        { value: e.rates.pv_intent, itemStyle: { color: C.blue, borderRadius: [0, 5, 5, 0] } },
+        { value: e.rates.intent_buy, itemStyle: { color: C.green, borderRadius: [0, 5, 5, 0] } },
+        { value: e.rates.pv_buy, itemStyle: { color: C.slate, borderRadius: [0, 5, 5, 0] } }
       ],
-      label: { show: true, position: "right", formatter: p => p.value + "%", color: "#41505f", fontSize: 12 },
-      itemStyle: { borderRadius: [0, 4, 4, 0] },
-    }],
-    tooltip: { trigger: "item", formatter: p => `${p.name}：${p.value}%` },
+      label: { show: true, position: "right", formatter: p => p.value + "%", color: C.body, fontSize: 12 }
+    }]
   });
 
-  // 日趋势
-  const t = init("c-trend");
-  const dates = e.daily.map(d => d.date);
-  const idx = dates.indexOf("12-12");
-  t.setOption({
-    grid: { ...baseGrid, top: 34, right: 52 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
-    tooltip: { trigger: "axis" },
-    xAxis: { type: "category", data: dates, ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 10, interval: 2 } },
-    yAxis: [
-      { type: "value", name: "浏览 / 访客", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 } },
-      { type: "value", name: "购买", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, splitLine: { show: false } },
-    ],
-    series: [
-      { name: "浏览量", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.pv),
-        lineStyle: { width: 2, color: "#2f6fd0" }, areaStyle: { color: "rgba(47,111,208,.10)" },
-        markLine: idx >= 0 ? { silent: true, symbol: "none", data: [{ xAxis: idx }],
-          lineStyle: { color: "#d05252", type: "dashed" }, label: { formatter: "双十二", color: "#d05252", fontSize: 11 } } : undefined },
-      { name: "独立访客", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.uv), lineStyle: { width: 1.5, color: "#9aa7b6" } },
-      { name: "购买量", type: "bar", yAxisIndex: 1, data: e.daily.map(d => d.buy), itemStyle: { color: "rgba(47,163,107,.55)", borderRadius: [3, 3, 0, 0] }, barWidth: "45%" },
-    ],
-  });
-
-  // 双十二对比
   const d12 = init("c-d12");
   d12.setOption({
-    grid: { ...baseGrid, top: 34 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
-    tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
-    xAxis: { type: "category", data: ["双十二", "平日"], ...axisStyle },
-    yAxis: { type: "value", ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    grid: { left: 8, right: 12, top: 38, bottom: 6, containLabel: true },
+    legend: { ...legendBase, right: 0, top: 0, data: ["浏览→意向", "意向→购买"] },
+    tooltip: { ...tipBase, trigger: "axis", valueFormatter: v => v + "%" },
+    xAxis: { type: "category", data: ["双十二", "平日"], ...axisX, axisLabel: { ...axisX.axisLabel, fontSize: 12, color: C.ink } },
+    yAxis: { type: "value", ...axisY, axisLabel: { ...axisY.axisLabel, formatter: "{value}%" } },
     series: [
-      { name: "浏览→意向", type: "bar", data: [e.double12.promo.pv_intent, e.double12.normal.pv_intent],
-        itemStyle: { color: "#2f6fd0", borderRadius: [4, 4, 0, 0] }, barWidth: 34,
-        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
-      { name: "意向→购买", type: "bar", barWidth: 34,
+      {
+        name: "浏览→意向", type: "bar", barWidth: 34,
+        data: [e.double12.promo.pv_intent, e.double12.normal.pv_intent],
+        itemStyle: { color: C.blue, borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: C.body, fontSize: 11 }
+      },
+      {
+        name: "意向→购买", type: "bar", barWidth: 34,
         data: [
-          { value: e.double12.promo.intent_buy,
-            itemStyle: { color: "#d05252", borderRadius: [4, 4, 0, 0] },
-            label: { show: true, position: "top", formatter: p => p.value + "%", color: "#d05252", fontWeight: "bold", fontSize: 12 } },
-          { value: e.double12.normal.intent_buy,
-            itemStyle: { color: "#ef8a3c", borderRadius: [4, 4, 0, 0] },
-            label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
-        ],
-        markLine: { silent: true, symbol: "none",
-          data: [{ yAxis: e.double12.normal.intent_buy }],
-          lineStyle: { color: "#ef8a3c", type: "dashed", opacity: 0.5 },
-          label: { show: false } } },
-    ],
+          {
+            value: e.double12.promo.intent_buy,
+            itemStyle: { color: C.red, borderRadius: [4, 4, 0, 0] },
+            label: { show: true, position: "top", formatter: p => p.value + "%", color: C.red, fontWeight: 700, fontSize: 12 }
+          },
+          {
+            value: e.double12.normal.intent_buy,
+            itemStyle: { color: C.amber, borderRadius: [4, 4, 0, 0] },
+            label: { show: true, position: "top", formatter: p => p.value + "%", color: C.body, fontSize: 11 }
+          }
+        ]
+      }
+    ]
   });
 
-  // 复购间隔：柱为次数，折线为累计占比
+  const im = init("c-intent");
+  const intentOrder = imSorted;
+  im.setOption({
+    grid: { left: 12, right: 58, top: 16, bottom: 16, containLabel: true },
+    tooltip: { ...tipBase, trigger: "item", formatter: p => `${p.name}：最终成交 ${p.value}%` },
+    xAxis: {
+      type: "value", max: 25, ...axisX, axisLine: { show: false },
+      axisLabel: { ...axisX.axisLabel, formatter: "{value}%" }
+    },
+    yAxis: {
+      type: "category", data: intentOrder.map(x => x.kind), inverse: true, ...axisX,
+      axisLine: { show: false }, axisLabel: { color: C.ink, fontSize: 12 }
+    },
+    series: [{
+      type: "bar", barWidth: 22, showBackground: true,
+      backgroundStyle: { color: "#F3F6FA", borderRadius: 5 },
+      data: intentOrder.map(x => ({
+        value: x.conv, itemStyle: { color: x.kind === "加购" ? C.green : C.slate, borderRadius: [0, 5, 5, 0] }
+      })),
+      label: { show: true, position: "right", formatter: p => p.value + "%", color: C.body, fontSize: 12 }
+    }]
+  });
+
+  const arpu = init("c-arpu");
+  const arpuIdx = dates.indexOf("12-12");
+  arpu.setOption({
+    grid: { left: 8, right: 14, top: 38, bottom: 6, containLabel: true },
+    legend: { ...legendBase, right: 0, top: 0, data: ["ARPU", "ARPPU"] },
+    tooltip: {
+      ...tipBase, trigger: "axis",
+      formatter: ps => {
+        const d = e.daily[ps[0].dataIndex];
+        return `<b>${d.date}</b><br>ARPU ${num2(d.arpu)}<br>ARPPU ${num2(d.arppu)}<br>买家 ${fmt(e.daily[ps[0].dataIndex].buy)} 次`;
+      }
+    },
+    xAxis: { type: "category", data: dates, boundaryGap: false, ...axisX, axisLabel: { ...axisX.axisLabel, fontSize: 10.5, interval: 2 } },
+    yAxis: { type: "value", name: "次 / 人", ...axisY },
+    series: [
+      {
+        name: "ARPU", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.arpu),
+        lineStyle: { width: 2.2, color: C.blue }, itemStyle: { color: C.blue }
+      },
+      {
+        name: "ARPPU", type: "line", smooth: true, symbol: "none", data: e.daily.map(d => d.arppu),
+        lineStyle: { width: 2.2, color: C.amber }, itemStyle: { color: C.amber },
+        markLine: arpuIdx >= 0 ? {
+          silent: true, symbol: "none", data: [{ xAxis: arpuIdx }],
+          lineStyle: { color: C.red, type: "dashed", width: 1 },
+          label: { formatter: "双十二", color: C.red, fontSize: 11, position: "insideEndTop", rotate: 0 }
+        } : undefined
+      }
+    ]
+  });
+
+  const fr = init("c-freq");
+  const freqColors = ["#B9CEF0", "#9AB9E8", "#7EA4E0", "#5D89D6", "#3F72CB", "#2457C5"];
+  fr.setOption({
+    grid: { left: 8, right: 12, top: 32, bottom: 6, containLabel: true },
+    tooltip: {
+      ...tipBase, trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: "rgba(47,111,208,.05)" } },
+      formatter: ps => {
+        const x = e.freq[ps[0].dataIndex];
+        return `<b>${x.bucket}</b><br>用户 ${fmt(x.buyers)} 人（${x.share}%）<br>该组人均购买 ${x.avg} 次`;
+      }
+    },
+    xAxis: { type: "category", data: e.freq.map(x => x.bucket), ...axisX, axisLabel: { ...axisX.axisLabel, fontSize: 11 } },
+    yAxis: { type: "value", name: "用户数", ...axisY },
+    series: [{
+      type: "bar", barWidth: "50%",
+      data: e.freq.map((x, i) => ({ value: x.buyers, itemStyle: { color: freqColors[i], borderRadius: [4, 4, 0, 0] } })),
+      label: { show: true, position: "top", formatter: p => e.freq[p.dataIndex].share + "%", color: C.body, fontSize: 11 }
+    }]
+  });
+
   const g = init("c-gap");
   const gapTotal = e.gaps.reduce((s, x) => s + x.n, 0);
   let cumN = 0;
   const cumShare = e.gaps.map(x => { cumN += x.n; return Math.round(cumN / gapTotal * 1000) / 10; });
   g.setOption({
-    grid: { ...baseGrid, top: 34, right: 46 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
-    tooltip: { trigger: "axis", formatter: p => {
-      const i = p[0].dataIndex;
-      return `${p[0].name}<br>${fmt(e.gaps[i].n)} 次（${e.gaps[i].share}%）<br>累计 ${cumShare[i]}%`;
-    } },
-    xAxis: { type: "category", data: e.gaps.map(x => x.bucket), ...axisStyle },
+    grid: { left: 8, right: 10, top: 38, bottom: 6, containLabel: true },
+    legend: { ...legendBase, left: "center", top: 0, data: ["复购次数", "累计占比"] },
+    tooltip: {
+      ...tipBase, trigger: "axis",
+      formatter: ps => {
+        const i = ps[0].dataIndex;
+        return `${e.gaps[i].bucket}<br>复购 ${fmt(e.gaps[i].n)} 次（${e.gaps[i].share}%）<br>累计 ${cumShare[i]}%`;
+      }
+    },
+    xAxis: { type: "category", data: e.gaps.map(x => x.bucket), ...axisX },
     yAxis: [
-      { type: "value", name: "次数", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 } },
-      { type: "value", name: "累计 %", max: 100, ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, splitLine: { show: false } },
+      { type: "value", name: "次数", ...axisY },
+      { type: "value", name: "累计 %", max: 100, ...axisY, splitLine: { show: false }, axisLabel: { ...axisY.axisLabel, formatter: "{value}%" } }
     ],
     series: [
-      { name: "次数", type: "bar", data: e.gaps.map(x => x.n), barWidth: "46%",
-        itemStyle: { color: "#72b7b2", borderRadius: [4, 4, 0, 0] },
-        label: { show: true, position: "top", formatter: p => e.gaps[p.dataIndex].share + "%", color: "#41505f", fontSize: 11 } },
-      { name: "累计占比", type: "line", yAxisIndex: 1, data: cumShare, smooth: true, symbol: "circle", symbolSize: 5,
-        lineStyle: { color: "#ef8a3c", width: 2 }, itemStyle: { color: "#ef8a3c" } },
-    ],
+      {
+        name: "复购次数", type: "bar", data: e.gaps.map(x => x.n), barWidth: "46%",
+        itemStyle: { color: C.teal, borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => e.gaps[p.dataIndex].share + "%", color: C.body, fontSize: 11 }
+      },
+      {
+        name: "累计占比", type: "line", yAxisIndex: 1, data: cumShare, smooth: true,
+        symbol: "circle", symbolSize: 5, lineStyle: { width: 2, color: C.amber }, itemStyle: { color: C.amber }
+      }
+    ]
   });
 
-  // 时段
-  const h = init("c-hour");
-  h.setOption({
-    grid: { ...baseGrid, top: 30, right: 52 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
-    tooltip: { trigger: "axis" },
-    xAxis: { type: "category", data: e.hourly.map(x => String(x.hour).padStart(2, "0") + ":00"), ...axisStyle, axisLabel: { color: "#6b7787", fontSize: 10, interval: 1 } },
-    yAxis: [
-      { type: "value", name: "浏览", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 } },
-      { type: "value", name: "购买", ...axisStyle, nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, splitLine: { show: false } },
-    ],
-    series: [
-      { name: "浏览量", type: "bar", data: e.hourly.map(x => x.pv), itemStyle: { color: "rgba(47,111,208,.7)", borderRadius: [3, 3, 0, 0] } },
-      { name: "购买量", type: "line", yAxisIndex: 1, smooth: true, symbol: "circle", symbolSize: 4,
-        data: e.hourly.map(x => x.buy), lineStyle: { color: "#ef8a3c", width: 2 }, itemStyle: { color: "#ef8a3c" } },
-    ],
+  const rf = init("c-rfm");
+  const rfmColors = [C.green, C.blue, C.gold, C.red];
+  rf.setOption({
+    grid: { left: 12, right: 118, top: 14, bottom: 14, containLabel: true },
+    tooltip: {
+      ...tipBase, trigger: "item",
+      formatter: p => {
+        const x = e.rfm.segments[p.dataIndex];
+        return `<b>${x.label}</b><br>${fmt(x.users)} 人（${x.share}%）<br>${x.note}`;
+      }
+    },
+    xAxis: {
+      type: "value", ...axisX, axisLine: { show: false },
+      axisLabel: { ...axisX.axisLabel, formatter: v => v >= 1000 ? (v / 1000) + "k" : v }
+    },
+    yAxis: {
+      type: "category", data: e.rfm.segments.map(x => x.label), inverse: true, ...axisX,
+      axisLine: { show: false }, axisLabel: { color: C.ink, fontSize: 12 }
+    },
+    series: [{
+      type: "bar", barWidth: 22,
+      data: e.rfm.segments.map((x, i) => ({ value: x.users, itemStyle: { color: rfmColors[i], borderRadius: [0, 6, 6, 0] } })),
+      label: {
+        show: true, position: "right", color: C.body, fontSize: 11.5,
+        formatter: p => `${fmt(p.value)} 人 · ${e.rfm.segments[p.dataIndex].share}%`
+      }
+    }]
   });
 
   insight("eco-insight", [
-    { t: "瓶颈在前一段，不在后一段", p: `浏览→意向仅 ${e.rates.pv_intent}%，意向→购买却有 ${e.rates.intent_buy}%。绝大多数浏览没形成兴趣，提升空间在「让更多浏览产生兴趣」；催付只解决后一段。` },
-    { t: "加购比收藏是强得多的信号", p: "同一 user-item 去重后，加购最终被买走的比例为 21.53%，收藏只有 5.22%。触达成本相同时，优先催付加购未付款的人。" },
-    { t: "大促的作用是兑现，不是拉新", p: `双十二意向→购买 ${e.double12.promo.intent_buy}%（平日 ${e.double12.normal.intent_buy}%），浏览→意向只从 ${e.double12.normal.pv_intent}% 升到 ${e.double12.promo.pv_intent}%。大促主要促成既有意向下单，蓄水比当天补贴更关键。` },
-    { t: "召回窗口在首购后 10 天内", p: `复购间隔在 10 天内累计 ${e.within10d}%，这是召回动作最有效的时段。` },
+    {
+      t: "主要流失在浏览到意向",
+      p: `浏览→意向 ${num2(e.rates.pv_intent)}%，意向→购买 ${num2(e.rates.intent_buy)}%。提升重点放在让更多浏览形成收藏或加购。`
+    },
+    {
+      t: "加购用户优先触达",
+      p: `加购用户最终成交 ${num2(intentOrder[0].conv)}%，收藏用户 ${num2(intentOrder[1].conv)}%。触达预算有限时，先催付加购未付款的用户。`
+    },
+    {
+      t: "双十二以转化拉动增长",
+      p: `当天浏览为平日 ${e.traffic.pv_mult} 倍、访客 ${e.traffic.uv_mult} 倍，购买为 ${e.traffic.buy_mult} 倍；意向→购买升至 ${num2(e.double12.promo.intent_buy)}%。`
+    },
+    {
+      t: "两个可落地的运营窗口",
+      p: `19–22 点贡献 ${num2(e.traffic.peak_share)}% 的浏览；首购后 10 天内复购占 ${e.within10d}%，适合集中投放与召回。`
+    }
   ]);
 }
 
 function renderAB(a) {
-  const r7 = a.retention.find(x => x.metric.indexOf("7") >= 0);
-  const r1 = a.retention.find(x => x.metric.indexOf("1") >= 0);
+  const r1 = a.retention[0];
+  const r7 = a.retention[1];
+  const signed = v => `${v > 0 ? "+" : ""}${v}`;
+  cap("cap-ret", `7 日留存 ${num2(a.kpi.ret7_a)}% → ${num2(a.kpi.ret7_b)}%（p=${p4(r7.p)}）；1 日留存 ${num2(a.kpi.ret1_a)}% → ${num2(a.kpi.ret1_b)}%（p=${p4(r1.p)}）。`);
+  cap("cap-split", `gate_30 占 ${a.split.share_a}%、gate_40 占 ${(100 - a.split.share_a).toFixed(2)}%，卡方检验 p=${p4(a.split.p)}，属于轻微失衡。`);
+
   document.getElementById("ab-kpi").innerHTML = [
-    card("实验样本", fmt(a.kpi.n), "人", `对照组 ${fmt(a.kpi.n_a)} / 实验组 ${fmt(a.kpi.n_b)}`),
-    card("7 日留存（对照 vs 实验）", pct(a.kpi.ret7_a) + " / " + pct(a.kpi.ret7_b), "", `差值 ${r7.diff_pp} pp，p=${r7.p}`, "orange"),
-    card("1 日留存（对照 vs 实验）", pct(a.kpi.ret1_a) + " / " + pct(a.kpi.ret1_b), "", `差值 ${r1.diff_pp} pp，p=${r1.p}，不显著`),
-    card("分流占比", a.split.share_a + "% / " + (100 - a.split.share_a).toFixed(2) + "%", "", `卡方检验 p=${a.split.p}，轻微失衡`, "green"),
+    card("实验样本", fmt(a.kpi.n), "人", `对照 ${fmt(a.kpi.n_a)} · 实验 ${fmt(a.kpi.n_b)}`, "blue"),
+    card("7 日留存（对照 → 实验）", `${num2(a.kpi.ret7_a)}% → ${num2(a.kpi.ret7_b)}%`, "", `差值(对照−实验) ${signed(r7.diff_pp)} pp，p=${p4(r7.p)}`, "red", true),
+    card("1 日留存（对照 → 实验）", `${num2(a.kpi.ret1_a)}% → ${num2(a.kpi.ret1_b)}%`, "", `差值(对照−实验) ${signed(r1.diff_pp)} pp，p=${p4(r1.p)}`, "amber", true),
+    card("分流占比", `${a.split.share_a}% / ${(100 - a.split.share_a).toFixed(2)}%`, "", `卡方检验 p=${p4(a.split.p)}`, "green", true)
   ].join("");
 
   const ret = init("c-ret");
   ret.setOption({
-    grid: { ...baseGrid, top: 34 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
-    tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
-    xAxis: { type: "category", data: ["1 日留存", "7 日留存"], ...axisStyle },
-    yAxis: { type: "value", max: 55, ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    grid: { left: 8, right: 12, top: 38, bottom: 6, containLabel: true },
+    legend: { ...legendBase, right: 0, top: 0, data: ["gate_30（对照）", "gate_40（实验）"] },
+    tooltip: { ...tipBase, trigger: "axis", valueFormatter: v => v + "%" },
+    xAxis: { type: "category", data: ["1 日留存", "7 日留存"], ...axisX, axisLabel: { ...axisX.axisLabel, fontSize: 12, color: C.ink } },
+    yAxis: { type: "value", max: 55, ...axisY, axisLabel: { ...axisY.axisLabel, formatter: "{value}%" } },
     series: [
-      { name: "gate_30（对照）", type: "bar", data: [a.kpi.ret1_a, a.kpi.ret7_a], barWidth: 40,
-        itemStyle: { color: "#2f6fd0", borderRadius: [4, 4, 0, 0] },
-        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
-      { name: "gate_40（实验）", type: "bar", data: [a.kpi.ret1_b, a.kpi.ret7_b], barWidth: 40,
-        itemStyle: { color: "#ef8a3c", borderRadius: [4, 4, 0, 0] },
-        label: { show: true, position: "top", formatter: p => p.value + "%", color: "#41505f", fontSize: 11 } },
-    ],
+      {
+        name: "gate_30（对照）", type: "bar", data: [a.kpi.ret1_a, a.kpi.ret7_a], barWidth: 38,
+        itemStyle: { color: C.blue, borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: C.body, fontSize: 11 }
+      },
+      {
+        name: "gate_40（实验）", type: "bar", data: [a.kpi.ret1_b, a.kpi.ret7_b], barWidth: 38,
+        itemStyle: { color: C.amber, borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: "top", formatter: p => p.value + "%", color: C.body, fontSize: 11 }
+      }
+    ]
   });
 
   const sp = init("c-split");
   sp.setOption({
-    tooltip: { trigger: "item", formatter: p => `${p.name}：${fmt(p.value)} 人（${p.percent}%）` },
-    legend: { bottom: 4, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
+    tooltip: { ...tipBase, trigger: "item", formatter: p => `${p.name}：${fmt(p.value)} 人（${p.percent}%）` },
+    legend: { bottom: 6, icon: "circle", itemWidth: 9, itemHeight: 9, itemGap: 18, textStyle: { color: C.muted, fontSize: 11 } },
     series: [{
-      type: "pie", radius: ["46%", "70%"], center: ["50%", "44%"], avoidLabelOverlap: true,
+      type: "pie", radius: ["54%", "76%"], center: ["50%", "46%"], avoidLabelOverlap: true,
       itemStyle: { borderColor: "#fff", borderWidth: 2 },
-      label: { formatter: "{b}\n{d}%", color: "#41505f", fontSize: 11 },
+      label: { show: false }, labelLine: { show: false },
       data: [
-        { value: a.kpi.n_a, name: "gate_30 对照", itemStyle: { color: "#2f6fd0" } },
-        { value: a.kpi.n_b, name: "gate_40 实验", itemStyle: { color: "#ef8a3c" } },
-      ],
+        { value: a.kpi.n_a, name: "gate_30 对照", itemStyle: { color: C.blue } },
+        { value: a.kpi.n_b, name: "gate_40 实验", itemStyle: { color: C.amber } }
+      ]
     }],
+    graphic: [
+      {
+        type: "text", left: "center", top: "39%",
+        style: { text: `${a.split.share_a}%`, fill: C.ink, fontSize: 22, fontWeight: 700, textAlign: "center" }
+      },
+      {
+        type: "text", left: "center", top: "49%",
+        style: { text: "gate_30 占比", fill: C.muted, fontSize: 11, textAlign: "center" }
+      }
+    ]
   });
 
   const la = init("c-layer");
   la.setOption({
-    grid: { ...baseGrid, top: 34 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#6b7787", fontSize: 11 } },
-    tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
-    xAxis: { type: "category", data: a.layers.map(x => x.bucket), name: "累计回合数", ...axisStyle,
-             nameTextStyle: { color: "#9aa7b6", fontSize: 11 }, nameLocation: "middle", nameGap: 26 },
-    yAxis: { type: "value", ...axisStyle, axisLabel: { formatter: "{value}%", color: "#6b7787", fontSize: 11 } },
+    grid: { left: 8, right: 14, top: 40, bottom: 8, containLabel: true },
+    legend: { ...legendBase, right: 0, top: 0, data: ["gate_30（对照）", "gate_40（实验）"] },
+    tooltip: { ...tipBase, trigger: "axis", valueFormatter: v => v + "%" },
+    xAxis: {
+      type: "category", data: a.layers.map(x => x.bucket), ...axisX,
+      name: "累计回合数", nameLocation: "middle", nameGap: 28, nameTextStyle: { color: C.faint, fontSize: 11 }
+    },
+    yAxis: { type: "value", ...axisY, axisLabel: { ...axisY.axisLabel, formatter: "{value}%" } },
     series: [
-      { name: "gate_30（对照）", type: "line", smooth: true, symbol: "circle", symbolSize: 5,
-        data: a.layers.map(x => x.ret7_a), lineStyle: { color: "#2f6fd0", width: 2 }, itemStyle: { color: "#2f6fd0" } },
-      { name: "gate_40（实验）", type: "line", smooth: true, symbol: "circle", symbolSize: 5,
-        data: a.layers.map(x => x.ret7_b), lineStyle: { color: "#ef8a3c", width: 2 }, itemStyle: { color: "#ef8a3c" },
+      {
+        name: "gate_30（对照）", type: "line", smooth: true, symbol: "circle", symbolSize: 5,
+        data: a.layers.map(x => x.ret7_a), lineStyle: { color: C.blue, width: 2.2 }, itemStyle: { color: C.blue }
+      },
+      {
+        name: "gate_40（实验）", type: "line", smooth: true, symbol: "circle", symbolSize: 5,
+        data: a.layers.map(x => x.ret7_b), lineStyle: { color: C.amber, width: 2.2 }, itemStyle: { color: C.amber },
         markArea: {
-          silent: true, itemStyle: { color: "rgba(208,82,82,.06)" },
-          data: [[{ xAxis: "41-50" }, { xAxis: "51-99" }]],
-        } },
-    ],
+          silent: true, itemStyle: { color: "rgba(198,74,74,.07)" },
+          data: [[{ xAxis: "41-50" }, { xAxis: "51-99" }]]
+        }
+      }
+    ]
   });
 
   insight("ab-insight", [
-    { t: "结论：不上线第 40 关", p: `7 日留存 ${a.kpi.ret7_a}% → ${a.kpi.ret7_b}%，下降 ${Math.abs(r7.diff_pp)} pp，95% 置信区间 [${r7.ci_low_pp}, ${r7.ci_high_pp}] pp 不含 0，p=${r7.p}。换算成业务语言：每 10 万次安装，约 820 人一周后不再回来。` },
-    { t: "伤害发生在越过关卡之后", p: `1 日留存差异 ${r1.diff_pp} pp，p=${r1.p}，不显著；说明新玩家第一次进来没被劝退，流失发生在更深一层。` },
-    { t: "局限要写在结论里", p: "数据没有收入字段，决策只在留存维度成立；约 63% 的玩家从未到达第 30 关，分析用全量 ITT 口径，估计偏保守。" },
+    {
+      t: "结论：保留第 30 关",
+      p: `7 日留存 ${num2(a.kpi.ret7_a)}% → ${num2(a.kpi.ret7_b)}%，下降 ${Math.abs(r7.diff_pp)} pp，p=${p4(r7.p)}，建议不上线第 40 关。`
+    },
+    {
+      t: "影响集中在进阶玩家",
+      p: "41–50、51–99 回合的 7 日留存差距最大，这部分玩家刚开始深入游戏并遇到新的付费门槛。"
+    },
+    {
+      t: "数据边界",
+      p: `数据不含收入字段，结论限于留存指标；约 ${a.kpi.below_gate30}% 的玩家未到达第 30 关，全量口径会稀释效应。`
+    }
   ]);
 }
 </script>
