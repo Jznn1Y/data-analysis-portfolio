@@ -1,6 +1,6 @@
 USE taobao;
 
--- A 复购间隔：相邻两次购买日的间隔，而不是距首购日
+-- 复购间隔：相邻两次购买日（与 analysis.py 一致）
 SELECT gap_bucket, COUNT(*) AS times, ROUND(COUNT(*)/SUM(COUNT(*)) OVER ()*100,2) AS pct
 FROM (
   SELECT CASE
@@ -25,7 +25,6 @@ FROM (
 GROUP BY gap_bucket, ord
 ORDER BY ord;
 
--- B 成交归因：成交商品中曾被加购、曾被收藏的比例
 SELECT
   (SELECT COUNT(*) FROM (SELECT DISTINCT user_id,item_id FROM user_behavior WHERE behavior_type=4) b) AS buy_pairs,
   (SELECT COUNT(*) FROM (SELECT DISTINCT user_id,item_id FROM user_behavior WHERE behavior_type=4) b
@@ -33,7 +32,6 @@ SELECT
   (SELECT COUNT(*) FROM (SELECT DISTINCT user_id,item_id FROM user_behavior WHERE behavior_type=4) b
      JOIN (SELECT DISTINCT user_id,item_id FROM user_behavior WHERE behavior_type=2) f USING(user_id,item_id)) AS buy_with_fav;
 
--- C 收藏、加购的商品最后被同一用户买走的比例
 SELECT '收藏' AS kind,
   (SELECT COUNT(*) FROM (SELECT DISTINCT user_id,item_id FROM user_behavior WHERE behavior_type=2) t) AS pairs,
   (SELECT COUNT(*) FROM (SELECT DISTINCT user_id,item_id FROM user_behavior WHERE behavior_type=2) t

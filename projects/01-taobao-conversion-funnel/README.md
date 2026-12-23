@@ -1,29 +1,36 @@
 # 淘宝用户行为转化分析
 
-用阿里天池的淘宝用户行为数据（2014-11-18 至 2014-12-18，1225 万条）回答三件事：
-从浏览到购买，用户主要流失在哪一步；有购买意向的人里，哪些值得优先触达；双十二当天到底带来了什么变化。
+用阿里天池淘宝用户行为数据（2014-11-18 至 2014-12-18，12,256,906 条）做用户行为与转化分析。
 
-核心结论：**瓶颈在浏览到意向这一步**，多数流量连兴趣都没形成；意向已经形成的人里，加购后成交的比例远高于收藏；双十二主要是把攒下的意向集中转化，而不是凭空拉来新兴趣。
-
-在线看板（本项目部分）：https://jznn1y.github.io/data-analysis-portfolio/#eco
+看板：https://jznn1y.github.io/data-analysis-portfolio/#eco
 
 ## 数据
 
-数据集官方页：https://tianchi.aliyun.com/dataset/dataDetail?dataId=46
+来源：https://tianchi.aliyun.com/dataset/dataDetail?dataId=46
 
-CSV 不放在仓库里（508 MB），下载方式见 [data/README.md](data/README.md)。下载后放到 `data/UserBehavior.csv`，跑 `python analysis.py` 就能复现下面所有数字。
+CSV 文件较大，没有放进仓库，下载方式见 [data/README.md](data/README.md)。下载后放到 `data/UserBehavior.csv`，运行：
 
-字段：`user_id, item_id, behavior_type, user_geohash, item_category, time`。行为类型 1 浏览、2 收藏、3 加购、4 购买，时间精确到小时。
+```bash
+pip install -r ../../requirements.txt
+python analysis.py
+```
+
+字段：`user_id, item_id, behavior_type, user_geohash, item_category, time`。`behavior_type`：1 浏览、2 收藏、3 加购、4 购买，时间精确到小时。
 
 ## 口径
 
-一个关键前提：**收藏和加购合并算「意向」**。收藏不是购买的必经环节，如果强行做「浏览→收藏→加购→购买」四层漏斗，后一环会出现比前一环还高的转化率，没有意义。天池官方的分析也是把这两类合并。
+- 收藏与加购合并为「意向」。
+- 漏斗按行为次数统计，与天池官方 notebook 一致；「去重后」指按 user_id + item_id + behavior_type + 小时去重，用于对照。
+- 复购间隔按同一用户相邻两次购买日的间隔统计；SQL 中 `q_core.sql` 另给出「相对首购日」口径作对照。
+- 数据无金额字段，ARPU / ARPPU 以购买次数 / 人近似（分母分别为当日独立用户、当日购买用户）。
 
-漏斗用的是行为次数口径，即某一类行为的总条数之比，与天池官方 notebook 一致。这不是严格的用户级路径漏斗（同一用户按时间顺序经历各阶段），后者口径更严、数字会更低。两种口径不要混着引用。
+## 主要结果
 
-## 结果
+数据质量：重复记录 6,043,527 条（49.3%），去重后 6,213,379 条；`user_geohash` 缺失 8,334,824 条。
 
-### 整体漏斗（行为次数）
+流量：浏览高峰在 21 点，日均 33,241 次；19–22 点占全部浏览的 31.51%。双十二浏览量为平日 1.76 倍，访客 1.19 倍，购买 4.36 倍。
+
+转化漏斗（行为次数）：
 
 | 环节 | 数量 |
 |---|---:|
@@ -32,68 +39,46 @@ CSV 不放在仓库里（508 MB），下载方式见 [data/README.md](data/READM
 | 加购 | 343,564 |
 | 购买 | 120,205 |
 
-- 浏览 → 意向：**5.07%**
-- 意向 → 购买：**20.51%**
-- 浏览 → 购买：**1.04%**
+- 浏览 → 意向：5.07%
+- 意向 → 购买：20.51%
+- 浏览 → 购买：1.04%
+- 去重后：浏览 → 意向 10.31%，意向 → 购买 18.69%
 
-浏览到意向只有 5%，说明绝大多数浏览没有转化成兴趣；但一旦用户收藏或加购，有超过五分之一最终会买。所以提升空间主要在前一段，而不是后一段。
-
-![整体转化漏斗（纵轴为对数刻度）](figures/funnel.png)
-
-### 双十二 vs 平日（同一口径）
+双十二与平日对比：
 
 | | 浏览→意向 | 意向→购买 |
 |---|---:|---:|
-| 双十二当天 | 5.45% | **43.63%** |
+| 双十二 | 5.45% | 43.63% |
 | 平日 | 5.05% | 19.04% |
 
-意向到购买的转化率在双十二翻了一倍多，但浏览到意向只从 5.05% 小幅升到 5.45%。也就是说大促主要促成了已经有意向的人下单，对新兴趣的形成帮助有限。运营动作因此应该落在前期蓄水和当天催付上，而不是指望大促本身拉新。
+意向类型成交转化（user-item 去重）：加购 21.53%，收藏 5.22%。
 
-![双十二与平日转化对比](figures/double12_compare.png)
+复购：购买用户 8,886 人，两天及以上有购买 7,746 人，复购率 87.17%。相邻两次购买日间隔 1–3 天占 65.2%，4–7 天 22.2%，8–10 天 5.9%，10 天内合计 93.4%。
 
-### 加购 vs 收藏的成交转化（同一 user-item 去重）
+购买次数：1 次 8.3%、2–5 次 26.8%、6–10 次 23.5%、11–20 次 22.2%、21–50 次 15.9%、50 次以上 3.2%。
 
-| 意向类型 | 最终被同一用户买走的比例 |
-|---|---:|
-| 加购 | **21.53%** |
-| 收藏 | 5.22% |
+ARPU / ARPPU（按购买次数）：平日 0.54 / 2.32，双十二 1.98 / 3.91。
 
-加购是比收藏强得多的购买信号。在触达成本相同的前提下，先催付加购未付款的人更划算。
+RFM（阈值：平均最近购买间隔 5.81 天，平均购买次数 13.53 次）：价值客户 2,394 人（26.9%）、可发展客户 2,986 人（33.6%）、可保持客户 451 人（5.1%）、需挽留客户 3,055 人（34.4%）。
 
-### 复购
+## 图表
 
-- 8,886 名购买用户中，7,746 人在统计期内两天及以上有购买，复购率 **87.17%**
-- 相邻两次购买日的间隔：1–3 天占 65.2%，4–7 天占 22.2%，**10 天内合计 93.4%**
-
-复购集中发生在首购后 10 天内，这个窗口是召回动作最有效的时段。
-
-![相邻两次购买日的间隔分布（柱为次数，折线为累计占比）](figures/repurchase_gap.png)
+见 `figures/`：`traffic_hourly.png`、`funnel.png`、`double12_compare.png`、`repurchase_gap.png`、`purchase_freq.png`、`arpu_compare.png`、`rfm_segments.png`。
 
 ## 文件
 
 ```
-data/
-  README.md          数据下载方式与口径提醒
-sql/
-  01_create.sql      MySQL 建表
-  02_load.sql        数据导入
-  q_core.sql         漏斗、复购、大促对比等核心查询
-  q_quality.sql      重复记录与空值检查
-  q_mapping.sql      收藏/加购的成交归因
-  q_extra.sql        复购间隔与成交归因补充
-  dl.py              Kaggle 镜像多线程下载脚本
-analysis.py           DuckDB 版完整复现脚本，输出上面的数字并画图
-figures/             脚本生成的图
+analysis.py   完整分析脚本（DuckDB 读取 CSV，输出指标与图表）
+sql/          MySQL 建表、导入与查询示例
+data/         数据下载说明
+figures/      图表
 ```
 
 ## 参考
 
-分析框架和基准数字对照了以下公开资料，实现与数字在本地数据上重新跑过一遍：
-
-- 阿里云天池官方 notebook（转化率分析部分）：https://tianchi.aliyun.com/mas-notebook/preview/451832/521232/-1
-  这份是最直接的依据，浏览 11,550,581 / 收藏 242,556 / 加购 343,564 / 购买 120,205，以及 5.07%、20.51%、1.04%、双十二 43.63% 都出自这里。
+- 天池官方 notebook：https://tianchi.aliyun.com/mas-notebook/preview/451832/521232/-1
 - 天池学习赛说明：https://tianchi.aliyun.com/forum/post/479039
-- GitHub 项目 spg082420/ecommerce-user-behavior-analysis（预处理、漏斗、留存的流程组织）：https://github.com/spg082420/ecommerce-user-behavior-analysis
-- GitHub 项目 steven-sjh0523/taobao（日 PV/UV、付费率、复购、漏斗、RFM 的指标体系）：https://github.com/steven-sjh0523/taobao
+- https://github.com/spg082420/ecommerce-user-behavior-analysis
+- https://github.com/steven-sjh0523/taobao
 
-公开报告里的转化率数字差异很大（从 1% 到 29% 都有），主要是因为口径不同、是否含双十二、全量还是抽样。本项目以天池官方口径为准，并把每一步的计算方式写在上面，便于对照。
+更多来源见 [references/README.md](../../references/README.md)。

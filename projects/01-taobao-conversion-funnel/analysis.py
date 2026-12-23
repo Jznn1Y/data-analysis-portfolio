@@ -1,15 +1,3 @@
-"""淘宝用户行为转化分析：漏斗、复购、大促对比。
-
-数据：阿里天池「淘宝用户购物行为」数据集（2014-11-18 至 2014-12-18，约 1225 万条）。
-     把 UserBehavior.csv 放到 data/ 目录后运行本脚本即可复现 README 里的全部数字。
-     数据下载方式见 data/README.md。
-
-依赖：pip install duckdb pandas matplotlib
-运行：python analysis.py
-
-口径与数字与 README 完全一致；本脚本只做结构整理与可视化增强。
-"""
-
 from __future__ import annotations
 
 import math
@@ -21,9 +9,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-# ---------------------------------------------------------------------------
-# 配置
-# ---------------------------------------------------------------------------
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data" / "UserBehavior.csv"
 FIG = BASE / "figures"
@@ -31,17 +16,16 @@ FIG = BASE / "figures"
 THREADS = 4
 DPI = 160
 
-# 统一配色：蓝=浏览，橙=意向，绿=购买，青=复购，金=强调
-C_BROWSE = "#3B6EA8"
+C_BROWSE = "#2F6FD0"
 C_INTENT = "#E8863A"
-C_BUY = "#4B9B6E"
-C_GAP = "#4FA8A0"
+C_BUY = "#2E9B6B"
+C_GAP = "#3E9E94"
 C_HL = "#C0392B"
-C_GRID = "#E8E8E8"
+C_GOLD = "#D9A441"
+C_GRID = "#E8EDF3"
 
 
 def setup_style() -> None:
-    """统一中文字体、字号与轻量网格，去掉多余边框。"""
     plt.rcParams.update(
         {
             "font.sans-serif": [
@@ -67,12 +51,11 @@ def setup_style() -> None:
 
 
 def clean_axes(ax: plt.Axes) -> None:
-    """去掉上、右边框，保留水平网格。"""
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
 
-def line(title: str) -> None:
+def section(title: str) -> None:
     print(f"\n=== {title} ===")
 
 
@@ -85,7 +68,6 @@ def savefig(name: str) -> None:
 
 
 def load_data() -> duckdb.DuckDBPyConnection:
-    """读取 CSV 并建立 ub 视图；缺数据时给出明确提示。"""
     if not DATA.exists():
         raise SystemExit(f"找不到数据文件：{DATA}\n请先按 data/README.md 下载到该目录。")
 
@@ -97,8 +79,10 @@ def load_data() -> duckdb.DuckDBPyConnection:
     SELECT CAST(user_id AS BIGINT) AS user_id,
            CAST(item_id AS BIGINT) AS item_id,
            CAST(behavior_type AS INT) AS behavior_type,
+           user_geohash,
+           CAST(item_category AS BIGINT) AS item_category,
            CAST(strptime(time, '%Y-%m-%d %H') AS TIMESTAMP) AS ts
-    FROM read_csv('{DATA.as_posix()}', header=true, columns={{
+    FROM read_csv('{DATA.as_posix().replace("'", "''")}', header=true, columns={{
       'user_id':'VARCHAR', 'item_id':'VARCHAR', 'behavior_type':'VARCHAR',
       'user_geohash':'VARCHAR', 'item_category':'VARCHAR', 'time':'VARCHAR'}});
     """
@@ -106,11 +90,106 @@ def load_data() -> duckdb.DuckDBPyConnection:
     return con
 
 
-# ---------------------------------------------------------------------------
-# 1. 整体漏斗（行为次数口径）
-# ---------------------------------------------------------------------------
+def analyze_quality(con: duckdb.DuckDBPyConnection) -> None:
+    section("数据质量")
+    total, users, items, cats, null_geo = con.execute(
+        """
+    SELECT count(*), count(DISTINCT user_id), count(DISTINCT item_id), count(DISTINCT item_category),
+           count(*) FILTER (WHERE user_geohash IS NULL OR user_geohash='')
+    FROM ub
+    """
+    ).fetchone()
+    dup_rows = con.execute(
+        """
+    SELECT COALESCE(SUM(c - 1), 0)
+    FROM (SELECT user_id, item_id, behavior_type, ts, count(*) AS c
+          FROM ub GROUP BY 1, 2, 3, 4 HAVING c > 1)
+    """
+    ).fetchone()[0]
+    print(f"记录 {total:,} 条，用户 {users:,} 人，商品 {items:,} 个，品类 {cats:,} 个")
+    print(f"同用户-商品-行为-小时重复 {dup_rows:,} 条（{dup_rows / total * 100:.1f}%），去重后 {total - dup_rows:,} 条")
+    print(f"user_geohash 缺失 {null_geo:,} 条")
+
+
+def analyze_traffic(con: duckdb.DuckDBPyConnection) -> None:
+    section("流量分析")
+    daily = con.execute(
+        """
+    SELECT CAST(ts AS DATE) AS d,
+           count(*) FILTER (WHERE behavior_type=1) AS pv,
+           count(DISTINCT user_id) AS uv,
+           count(*) FILTER (WHERE behavior_type=4) AS buy
+    FROM ub GROUP BY 1 ORDER BY 1
+    """
+    ).fetchdf()
+    promo_rows = daily[daily["d"].astype(str) == "2014-12-12"]
+    if promo_rows.empty:
+        raise SystemExit("数据中缺少 2014-12-12，无法计算双十二对比。")
+    promo = promo_rows.iloc[0]
+    normal = daily[daily["d"].astype(str) != "2014-12-12"]
+    print(
+        f"双十二：浏览 {int(promo.pv):,}（平日 {promo.pv / normal.pv.mean():.2f} 倍），"
+        f"访客 {int(promo.uv):,}（{promo.uv / normal.uv.mean():.2f} 倍），"
+        f"购买 {int(promo.buy):,}（{promo.buy / normal.buy.mean():.2f} 倍）"
+    )
+
+    hourly = con.execute(
+        """
+    WITH h AS (
+      SELECT CAST(ts AS DATE) AS d, hour(ts) AS h,
+             count(*) FILTER (WHERE behavior_type=1) AS pv,
+             count(DISTINCT CASE WHEN behavior_type=1 THEN user_id END) AS uv
+      FROM ub GROUP BY 1, 2
+    )
+    SELECT h, avg(pv) AS pv, avg(uv) AS uv FROM h GROUP BY 1 ORDER BY 1
+    """
+    ).fetchdf()
+    peak_share = con.execute(
+        """
+    SELECT round(sum(behavior_type=1 AND hour(ts) BETWEEN 19 AND 22) * 100.0 / sum(behavior_type=1), 2)
+    FROM ub
+    """
+    ).fetchone()[0]
+    top = hourly.loc[hourly["pv"].idxmax()]
+    print(f"浏览高峰在 {int(top.h)} 点，日均 {int(top.pv):,} 次；19–22 点占全部浏览的 {peak_share}%")
+
+    hours = hourly["h"].astype(int).tolist()
+    fig, ax = plt.subplots(figsize=(8.4, 4.4))
+    ax.bar(hours, hourly["pv"], color=C_BROWSE, width=0.62, label="日均浏览")
+    ax.axvspan(18.5, 22.5, color=C_GOLD, alpha=0.10)
+    ax.text(
+        20.5,
+        hourly["pv"].max() * 1.03,
+        f"19–22 点占浏览 {peak_share}%",
+        ha="center",
+        va="bottom",
+        fontsize=9.5,
+        color="#8A6A1F",
+    )
+    ax.set_xticks(hours)
+    ax.set_xticklabels([str(h) for h in hours], fontsize=8)
+    ax.set_xlim(-0.6, 23.6)
+    ax.set_ylim(0, hourly["pv"].max() * 1.16)
+    ax.set_xlabel("小时")
+    ax.set_ylabel("日均浏览次数")
+
+    ax2 = ax.twinx()
+    ax2.plot(hours, hourly["uv"], color=C_INTENT, lw=2, marker="o", ms=3, label="日均访客")
+    ax2.set_ylabel("日均独立访客", color=C_INTENT)
+    ax2.tick_params(axis="y", labelcolor=C_INTENT)
+    ax2.spines["top"].set_visible(False)
+    ax2.grid(False)
+
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, frameon=False, loc="upper left")
+    ax.set_title("用户行为的时段分布")
+    clean_axes(ax)
+    savefig("traffic_hourly.png")
+
+
 def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
-    line("整体漏斗（行为次数口径）")
+    section("整体漏斗（行为次数口径）")
     pv, fav, cart, buy, pv_intent, intent_buy, pv_buy = con.execute(
         """
     SELECT SUM(behavior_type=1), SUM(behavior_type=2), SUM(behavior_type=3), SUM(behavior_type=4),
@@ -123,7 +202,17 @@ def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
     print(f"浏览 {pv:,} / 收藏 {fav:,} / 加购 {cart:,} / 购买 {buy:,}")
     print(f"浏览→意向 {pv_intent}%  意向→购买 {intent_buy}%  浏览→购买 {pv_buy}%")
 
-    # 收藏与加购没有先后关系，合并为一层「意向」，否则漏斗会出现后一环大于前一环
+    d_pv, d_intent, d_buy = con.execute(
+        """
+    SELECT sum(behavior_type=1), sum(behavior_type IN (2, 3)), sum(behavior_type=4)
+    FROM (SELECT DISTINCT user_id, item_id, behavior_type, ts FROM ub)
+    """
+    ).fetchone()
+    print(
+        f"去重后：浏览 {d_pv:,} / 意向 {d_intent:,} / 购买 {d_buy:,}，"
+        f"浏览→意向 {d_intent / d_pv * 100:.2f}%，意向→购买 {d_buy / d_intent * 100:.2f}%"
+    )
+
     stages = [pv, fav + cart, buy]
     fig, ax = plt.subplots(figsize=(8.2, 5))
     bars = ax.bar(
@@ -142,7 +231,6 @@ def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
             fontsize=11,
         )
 
-    # 在柱间标出两段转化率，让「瓶颈在浏览→意向」一眼可见
     for i, (rate, label) in enumerate(
         [(pv_intent, "浏览→意向"), (intent_buy, "意向→购买")]
     ):
@@ -172,11 +260,8 @@ def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
     savefig("funnel.png")
 
 
-# ---------------------------------------------------------------------------
-# 2. 双十二 vs 平日（同一口径）
-# ---------------------------------------------------------------------------
 def analyze_double12(con: duckdb.DuckDBPyConnection) -> None:
-    line("双十二 vs 平日")
+    section("双十二 vs 平日")
     rows = con.execute(
         """
     SELECT CASE WHEN CAST(ts AS DATE)=DATE '2014-12-12' THEN '双十二' ELSE '平日' END AS grp,
@@ -216,7 +301,6 @@ def analyze_double12(con: duckdb.DuckDBPyConnection) -> None:
         ax.text(i - 0.19, v, f"{v}%", ha="center", va="bottom", fontsize=10)
     for i, b in enumerate(bars):
         v = intent_buy_vals[i]
-        # 双十二的意向→购买是核心结论，用强调色突出
         ax.text(
             b.get_x() + b.get_width() / 2,
             v,
@@ -238,11 +322,28 @@ def analyze_double12(con: duckdb.DuckDBPyConnection) -> None:
     savefig("double12_compare.png")
 
 
-# ---------------------------------------------------------------------------
-# 3. 复购率与复购间隔
-# ---------------------------------------------------------------------------
+def analyze_intent_mapping(con: duckdb.DuckDBPyConnection) -> None:
+    section("加购与收藏的成交转化（user-item 去重）")
+    for r in con.execute(
+        """
+    WITH b AS (SELECT DISTINCT user_id, item_id FROM ub WHERE behavior_type=4)
+    SELECT '加购' AS kind, count(*) AS pairs,
+           ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
+                  JOIN b USING(user_id,item_id))*100.0/count(*), 2) AS conv
+    FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
+    UNION ALL
+    SELECT '收藏',
+           count(*),
+           ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
+                  JOIN b USING(user_id,item_id))*100.0/count(*), 2)
+    FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
+    """
+    ).fetchall():
+        print(f"{r[0]}：{r[2]}%")
+
+
 def analyze_repurchase(con: duckdb.DuckDBPyConnection) -> None:
-    line("复购率")
+    section("复购率")
     buyer, repeat_buyer, repeat_rate = con.execute(
         """
     SELECT count(*), sum(nday>=2), ROUND(sum(nday>=2)*100.0/count(*), 2)
@@ -252,7 +353,7 @@ def analyze_repurchase(con: duckdb.DuckDBPyConnection) -> None:
     ).fetchone()
     print(f"购买用户 {buyer:,}，其中两天及以上有购买 {repeat_buyer:,}，复购率 {repeat_rate}%")
 
-    line("复购间隔（相邻两次购买日的间隔）")
+    section("复购间隔（相邻两次购买日的间隔）")
     gaps = con.execute(
         """
     WITH d AS (SELECT DISTINCT user_id, CAST(ts AS DATE) AS dt FROM ub WHERE behavior_type=4),
@@ -285,7 +386,6 @@ def analyze_repurchase(con: duckdb.DuckDBPyConnection) -> None:
     ax.set_ylim(0, max(gap_counts) * 1.18)
     ax.set_title("复购间隔分布（相邻两次购买日）")
 
-    # 叠加累计占比折线，让「10 天内合计 93.4%」直接可见
     cum = [sum(gap_counts[: i + 1]) * 100.0 / total_gap for i in range(len(gap_counts))]
     ax2 = ax.twinx()
     ax2.plot(
@@ -308,27 +408,138 @@ def analyze_repurchase(con: duckdb.DuckDBPyConnection) -> None:
     savefig("repurchase_gap.png")
 
 
-# ---------------------------------------------------------------------------
-# 4. 加购 vs 收藏：最终被同一用户买走的比例（user-item 去重）
-# ---------------------------------------------------------------------------
-def analyze_intent_mapping(con: duckdb.DuckDBPyConnection) -> None:
-    line("加购与收藏的成交转化（user-item 去重）")
-    for r in con.execute(
+def analyze_purchase_freq(con: duckdb.DuckDBPyConnection) -> None:
+    section("购买次数分布")
+    rows = con.execute(
         """
-    WITH b AS (SELECT DISTINCT user_id, item_id FROM ub WHERE behavior_type=4)
-    SELECT '加购' AS kind, count(*) AS pairs,
-           ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
-                  JOIN b USING(user_id,item_id))*100.0/count(*), 2) AS conv
-    FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
-    UNION ALL
-    SELECT '收藏',
-           count(*),
-           ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
-                  JOIN b USING(user_id,item_id))*100.0/count(*), 2)
-    FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
+    WITH f AS (SELECT user_id, count(*) AS n FROM ub WHERE behavior_type=4 GROUP BY 1)
+    SELECT CASE WHEN n=1 THEN '1 次' WHEN n<=5 THEN '2–5 次' WHEN n<=10 THEN '6–10 次'
+                WHEN n<=20 THEN '11–20 次' WHEN n<=50 THEN '21–50 次' ELSE '50 次以上' END AS bucket,
+           count(*) AS buyers, round(avg(n), 1) AS avg_orders, min(n) AS ord
+    FROM f GROUP BY bucket ORDER BY ord
     """
-    ).fetchall():
-        print(f"{r[0]}：{r[2]}%")
+    ).fetchdf()
+    total = rows["buyers"].sum()
+    for r in rows.itertuples():
+        print(f"{r.bucket}：{r.buyers:,} 人（{r.buyers / total * 100:.1f}%），人均 {r.avg_orders} 次")
+    within10 = rows.iloc[:3]["buyers"].sum() / total * 100
+    print(f"购买 10 次以内的用户占比：{within10:.1f}%")
+
+    fig, ax = plt.subplots(figsize=(8.2, 4.6))
+    bars = ax.bar(rows["bucket"], rows["buyers"], color=C_INTENT, width=0.58)
+    for bar, n in zip(bars, rows["buyers"]):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            n,
+            f"{n / total * 100:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=10,
+        )
+    ax.set_ylabel("用户数（人）")
+    ax.set_ylim(0, rows["buyers"].max() * 1.18)
+    ax.set_title("购买用户的购买次数分布")
+    clean_axes(ax)
+    savefig("purchase_freq.png")
+
+
+def analyze_arpu(con: duckdb.DuckDBPyConnection) -> None:
+    section("ARPU 与 ARPPU（以购买次数近似）")
+    rows = con.execute(
+        """
+    SELECT CAST(ts AS DATE) AS d,
+           count(DISTINCT user_id) AS dau,
+           count(DISTINCT CASE WHEN behavior_type=4 THEN user_id END) AS payers,
+           count(*) FILTER (WHERE behavior_type=4) AS buy
+    FROM ub GROUP BY 1 ORDER BY 1
+    """
+    ).fetchdf()
+    promo = rows[rows["d"].astype(str) == "2014-12-12"].iloc[0]
+    normal = rows[rows["d"].astype(str) != "2014-12-12"]
+    n_arpu = normal["buy"].sum() / normal["dau"].sum()
+    n_arppu = normal["buy"].sum() / normal["payers"].sum()
+    p_arpu = promo["buy"] / promo["dau"]
+    p_arppu = promo["buy"] / promo["payers"]
+    print(f"平日 ARPU {n_arpu:.2f}，ARPPU {n_arppu:.2f}")
+    print(f"双十二 ARPU {p_arpu:.2f}，ARPPU {p_arppu:.2f}")
+
+    x = [0, 1]
+    fig, ax = plt.subplots(figsize=(7.6, 4.6))
+    b1 = ax.bar([i - 0.19 for i in x], [n_arpu, n_arppu], width=0.38, label="平日", color=C_BROWSE)
+    b2 = ax.bar([i + 0.19 for i in x], [p_arpu, p_arppu], width=0.38, label="双十二", color=C_INTENT)
+    for bars in (b1, b2):
+        for bar in bars:
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                bar.get_height(),
+                f"{bar.get_height():.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=10,
+            )
+    ax.set_xticks(x)
+    ax.set_xticklabels(["ARPU", "ARPPU"])
+    ax.set_ylabel("购买次数 / 人")
+    ax.set_ylim(0, max(n_arppu, p_arppu) * 1.2)
+    ax.set_title("ARPU 与 ARPPU：双十二 vs 平日")
+    ax.legend(frameon=False)
+    clean_axes(ax)
+    savefig("arpu_compare.png")
+
+
+def analyze_rfm(con: duckdb.DuckDBPyConnection) -> None:
+    section("RFM 用户分层")
+    rows = con.execute(
+        """
+    WITH f AS (
+      SELECT user_id,
+             date_diff('day', max(CAST(ts AS DATE)), DATE '2014-12-18') AS recency,
+             count(*) AS freq
+      FROM ub WHERE behavior_type=4 GROUP BY 1
+    ),
+    g AS (SELECT recency, freq, avg(recency) OVER () AS ar, avg(freq) OVER () AS af FROM f)
+    SELECT CASE WHEN recency <= ar THEN 1 ELSE 0 END AS r,
+           CASE WHEN freq > af THEN 1 ELSE 0 END AS f,
+           count(*) AS users,
+           round(any_value(ar), 2) AS avg_r,
+           round(any_value(af), 2) AS avg_f
+    FROM g GROUP BY 1, 2
+    """
+    ).fetchall()
+    avg_r, avg_f = rows[0][3], rows[0][4]
+
+    info = {
+        (1, 1): ("价值客户", C_BUY),
+        (1, 0): ("可发展客户", C_BROWSE),
+        (0, 1): ("可保持客户", C_GOLD),
+        (0, 0): ("需挽留客户", C_HL),
+    }
+    counts = {(r, f): n for r, f, n, _, _ in rows}
+    total = sum(counts.values())
+    order = [(1, 1), (1, 0), (0, 1), (0, 0)]
+    labels = [info[k][0] for k in order]
+    values = [counts.get(k, 0) for k in order]
+    colors = [info[k][1] for k in order]
+    print(f"划分阈值：平均最近购买间隔 {avg_r} 天，平均购买次数 {avg_f} 次")
+    for lab, v in zip(labels, values):
+        print(f"{lab}：{v:,} 人（{v / total * 100:.1f}%）")
+
+    fig, ax = plt.subplots(figsize=(7.8, 4.2))
+    bars = ax.barh(labels[::-1], values[::-1], color=colors[::-1], height=0.55)
+    for bar, n in zip(bars, values[::-1]):
+        ax.text(
+            n,
+            bar.get_y() + bar.get_height() / 2,
+            f" {n:,}（{n / total * 100:.1f}%）",
+            va="center",
+            fontsize=10,
+        )
+    ax.set_xlim(0, max(values) * 1.25)
+    ax.set_xlabel("用户数（人）")
+    ax.set_title(f"RFM 用户分层（购买用户 {total:,} 人）")
+    clean_axes(ax)
+    ax.grid(axis="y", visible=False)
+    savefig("rfm_segments.png")
 
 
 def main() -> None:
@@ -336,13 +547,18 @@ def main() -> None:
     FIG.mkdir(exist_ok=True)
     con = load_data()
     try:
+        analyze_quality(con)
+        analyze_traffic(con)
         analyze_funnel(con)
         analyze_double12(con)
-        analyze_repurchase(con)
         analyze_intent_mapping(con)
+        analyze_repurchase(con)
+        analyze_purchase_freq(con)
+        analyze_arpu(con)
+        analyze_rfm(con)
     finally:
         con.close()
-    print("\n全部指标复现完成。口径说明见 README.md。")
+    print("\n分析完成，图表已保存到 figures/。")
 
 
 if __name__ == "__main__":
