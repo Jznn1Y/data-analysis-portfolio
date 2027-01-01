@@ -261,7 +261,7 @@
   <div class="wrap">
     <div class="eyebrow">Data Analysis · Portfolio Dashboard</div>
     <h1>电商用户行为与 A/B 实验分析看板</h1>
-    <p class="lede">淘宝用户行为数据（2014.11.18–12.18，1,225 万条）与 Cookie Cats 实验（90,189 名玩家）的核心指标、分布与结论。</p>
+    <p class="lede">淘宝用户行为（2014.11.18–12.18，1,225 万条）和 Cookie Cats 实验（90,189 名玩家）里值得看的指标、分布和结论。</p>
     <div class="chips">
       <span class="chip">淘宝用户行为 · 12,256,906 条 · 10,000 用户</span>
       <span class="chip">Cookie Cats · 90,189 名玩家</span>
@@ -314,7 +314,7 @@
       <div class="grid g32">
         <div class="card">
           <h3>转化漏斗</h3>
-          <p class="cap">收藏与加购合并为「意向」，漏斗按行为次数计；横轴为对数刻度。</p>
+          <p class="cap">收藏和加购合并成「意向」，按行为次数计；横轴为对数刻度。</p>
           <div class="chart tall" id="c-funnel"></div>
         </div>
         <div class="card">
@@ -342,7 +342,7 @@
       <div class="grid g2">
         <div class="card">
           <h3>ARPU 与 ARPPU 日趋势</h3>
-          <p class="cap" id="cap-arpu">数据无金额字段，以购买次数 / 人近似。平日 ARPU 0.54、ARPPU 2.32；双十二升至 1.98 与 3.91。</p>
+          <p class="cap" id="cap-arpu">没有金额字段，用购买次数 / 人代替。平日 ARPU 0.54、ARPPU 2.32；双十二升到 1.98 和 3.91。</p>
           <div class="chart" id="c-arpu"></div>
         </div>
         <div class="card">
@@ -358,7 +358,7 @@
       <div class="grid g2">
         <div class="card">
           <h3>复购间隔分布</h3>
-          <p class="cap" id="cap-gap">相邻两次购买日的间隔。10 天内累计占比 93.4%，首购后 10 天是主要复购窗口。</p>
+          <p class="cap" id="cap-gap">相邻两次购买日的间隔。93.4% 的间隔在 10 天内，首购后 10 天是主要复购窗口。</p>
           <div class="chart" id="c-gap"></div>
         </div>
         <div class="card">
@@ -392,7 +392,7 @@
       </div>
       <div class="card">
         <h3>分流比例</h3>
-        <p class="cap" id="cap-split">gate_30 占 49.56%、gate_40 占 50.44%，卡方检验 p=0.0086，属于轻微失衡。</p>
+        <p class="cap" id="cap-split">gate_30 占 49.56%、gate_40 占 50.44%，卡方检验 p=0.0086，略有失衡。</p>
         <div class="chart" id="c-split"></div>
       </div>
     </div>
@@ -400,7 +400,7 @@
     <div class="grid" style="margin-top:14px">
       <div class="card">
         <h3>按累计回合数分层的 7 日留存</h3>
-        <p class="cap">41–99 回合玩家的两组差距最大，这部分玩家刚开始深入游戏并遇到第一个付费门槛。</p>
+        <p class="cap">41–99 回合的两组差距最大，这部分玩家刚玩进去就撞上第一个付费门槛。</p>
         <div class="chart tall" id="c-layer"></div>
       </div>
     </div>
@@ -493,22 +493,22 @@ function renderEco(e) {
   ].join("");
 
   document.getElementById("eco-quality").innerHTML =
-    `<b>数据检查</b>　共 ${fmt(e.quality.rows)} 条记录、10,000 名用户；同用户-商品-行为-小时的重复记录 ${fmt(e.quality.dup_rows)} 条，去重后 ${fmt(e.quality.dedup_rows)} 条。
-     主分析沿用天池行为次数口径，去重后浏览→意向 ${num2(e.quality.dedup_pv_intent)}%、意向→购买 ${num2(e.quality.dedup_intent_buy)}%，漏斗方向一致。`;
+    `<b>数据检查</b>　共 ${fmt(e.quality.rows)} 条记录、10,000 名用户；同一用户-商品-行为-小时重复 ${fmt(e.quality.dup_rows)} 条，去重后剩 ${fmt(e.quality.dedup_rows)} 条。
+     主分析按天池的行为次数口径算；换成去重口径，浏览→意向 ${num2(e.quality.dedup_pv_intent)}%、意向→购买 ${num2(e.quality.dedup_intent_buy)}%，方向一致。`;
 
   const dates = e.daily.map(d => d.date);
   const imSorted = [...e.intent_mapping].sort((a, b) => b.conv - a.conv);
   const freqLe10 = e.freq.slice(0, 3).reduce((s, x) => s + x.share, 0);
   const freqTop = e.freq[e.freq.length - 1];
-  cap("cap-trend", `12-12 浏览 ${fmt(e.double12.promo.pv)} 次、购买 ${fmt(e.double12.promo.buy)} 次；浏览为平日 ${e.traffic.pv_mult} 倍，购买为 ${e.traffic.buy_mult} 倍。`);
-  cap("cap-hour", `按天取平均的每小时浏览与访客。19–22 点贡献 ${e.traffic.peak_share}% 的浏览，${e.traffic.peak_hour} 点为高峰。`);
+  cap("cap-trend", `12-12 浏览 ${fmt(e.double12.promo.pv)} 次、购买 ${fmt(e.double12.promo.buy)} 次；浏览是平日的 ${e.traffic.pv_mult} 倍，购买是 ${e.traffic.buy_mult} 倍。`);
+  cap("cap-hour", `按天平均后的每小时浏览和访客。19–22 点贡献 ${e.traffic.peak_share}% 的浏览，${e.traffic.peak_hour} 点是高峰。`);
   cap("cap-rates", `浏览→意向 ${num2(e.rates.pv_intent)}%，意向→购买 ${num2(e.rates.intent_buy)}%，整体浏览→购买 ${num2(e.rates.pv_buy)}%。`);
-  cap("cap-d12", `意向→购买从平日 ${num2(e.double12.normal.intent_buy)}% 升至 ${num2(e.double12.promo.intent_buy)}%；浏览→意向从 ${num2(e.double12.normal.pv_intent)}% 升至 ${num2(e.double12.promo.pv_intent)}%。`);
+  cap("cap-d12", `意向→购买从平日 ${num2(e.double12.normal.intent_buy)}% 升到 ${num2(e.double12.promo.intent_buy)}%；浏览→意向从 ${num2(e.double12.normal.pv_intent)}% 到 ${num2(e.double12.promo.pv_intent)}%。`);
   cap("cap-intent", `同一 user-item 去重后，${imSorted.map(x => `${x.kind}最终成交 ${num2(x.conv)}%`).join("，")}。`);
-  cap("cap-arpu", `数据无金额字段，以购买次数 / 人近似。平日 ARPU ${num2(e.arpu.normal.arpu)}、ARPPU ${num2(e.arpu.normal.arppu)}；双十二升至 ${num2(e.arpu.promo.arpu)} 与 ${num2(e.arpu.promo.arppu)}。`);
-  cap("cap-freq", `${fmt(e.kpi.buyer)} 名购买用户中，${freqLe10.toFixed(1)}% 购买不超过 10 次；${freqTop.bucket}的 ${fmt(freqTop.buyers)} 人平均购买 ${freqTop.avg} 次。`);
-  cap("cap-gap", `相邻两次购买日的间隔。10 天内累计占比 ${e.within10d}%，首购后 10 天是主要复购窗口。`);
-  cap("cap-rfm", `按最近购买间隔 ${e.rfm.avg_r} 天、购买次数 ${e.rfm.avg_f} 次划分四类用户，覆盖 ${fmt(e.kpi.buyer)} 名购买用户。`);
+  cap("cap-arpu", `没有金额字段，用购买次数 / 人代替。平日 ARPU ${num2(e.arpu.normal.arpu)}、ARPPU ${num2(e.arpu.normal.arppu)}；双十二升到 ${num2(e.arpu.promo.arpu)} 和 ${num2(e.arpu.promo.arppu)}。`);
+  cap("cap-freq", `${fmt(e.kpi.buyer)} 名购买用户中，${freqLe10.toFixed(1)}% 买过不超过 10 次；${freqTop.bucket}的 ${fmt(freqTop.buyers)} 人平均买了 ${freqTop.avg} 次。`);
+  cap("cap-gap", `相邻两次购买日的间隔。${e.within10d}% 的间隔在 10 天内，首购后 10 天是主要复购窗口。`);
+  cap("cap-rfm", `按最近购买间隔 ${e.rfm.avg_r} 天、购买次数 ${e.rfm.avg_f} 次分四类，覆盖 ${fmt(e.kpi.buyer)} 名购买用户。`);
 
   const t = init("c-trend");
   const promoIdx = dates.indexOf("12-12");
@@ -808,20 +808,20 @@ function renderEco(e) {
 
   insight("eco-insight", [
     {
-      t: "主要流失在浏览到意向",
-      p: `浏览→意向 ${num2(e.rates.pv_intent)}%，意向→购买 ${num2(e.rates.intent_buy)}%。提升重点放在让更多浏览形成收藏或加购。`
+      t: "流失主要在浏览到意向",
+      p: `浏览→意向只有 ${num2(e.rates.pv_intent)}%，但进了意向之后有 ${num2(e.rates.intent_buy)}% 会成交。先把浏览转成收藏或加购，比抠支付流程更有空间。`
     },
     {
-      t: "加购用户优先触达",
-      p: `加购用户最终成交 ${num2(intentOrder[0].conv)}%，收藏用户 ${num2(intentOrder[1].conv)}%。触达预算有限时，先催付加购未付款的用户。`
+      t: "加购用户先跟",
+      p: `加购最终成交 ${num2(intentOrder[0].conv)}%，收藏只有 ${num2(intentOrder[1].conv)}%。预算有限时，先催加购没付款的人。`
     },
     {
-      t: "双十二以转化拉动增长",
-      p: `当天浏览为平日 ${e.traffic.pv_mult} 倍、访客 ${e.traffic.uv_mult} 倍，购买为 ${e.traffic.buy_mult} 倍；意向→购买升至 ${num2(e.double12.promo.intent_buy)}%。`
+      t: "双十二涨在转化",
+      p: `浏览是平日的 ${e.traffic.pv_mult} 倍、访客 ${e.traffic.uv_mult} 倍，购买却到了 ${e.traffic.buy_mult} 倍；意向→购买从 ${num2(e.double12.normal.intent_buy)}% 跳到 ${num2(e.double12.promo.intent_buy)}%。`
     },
     {
-      t: "两个可落地的运营窗口",
-      p: `19–22 点贡献 ${num2(e.traffic.peak_share)}% 的浏览；首购后 10 天内复购占 ${e.within10d}%，适合集中投放与召回。`
+      t: "两个可直接用的时间窗",
+      p: `19–22 点贡献 ${num2(e.traffic.peak_share)}% 的浏览，适合集中投放；首购后 10 天内复购占 ${e.within10d}%，是召回窗口。`
     }
   ]);
 }
@@ -831,7 +831,7 @@ function renderAB(a) {
   const r7 = a.retention[1];
   const signed = v => `${v > 0 ? "+" : ""}${v}`;
   cap("cap-ret", `7 日留存 ${num2(a.kpi.ret7_a)}% → ${num2(a.kpi.ret7_b)}%（p=${p4(r7.p)}）；1 日留存 ${num2(a.kpi.ret1_a)}% → ${num2(a.kpi.ret1_b)}%（p=${p4(r1.p)}）。`);
-  cap("cap-split", `gate_30 占 ${a.split.share_a}%、gate_40 占 ${(100 - a.split.share_a).toFixed(2)}%，卡方检验 p=${p4(a.split.p)}，属于轻微失衡。`);
+  cap("cap-split", `gate_30 占 ${a.split.share_a}%、gate_40 占 ${(100 - a.split.share_a).toFixed(2)}%，卡方检验 p=${p4(a.split.p)}，略有失衡。`);
 
   document.getElementById("ab-kpi").innerHTML = [
     card("实验样本", fmt(a.kpi.n), "人", `对照 ${fmt(a.kpi.n_a)} · 实验 ${fmt(a.kpi.n_b)}`, "blue"),
@@ -915,15 +915,15 @@ function renderAB(a) {
   insight("ab-insight", [
     {
       t: "结论：保留第 30 关",
-      p: `7 日留存 ${num2(a.kpi.ret7_a)}% → ${num2(a.kpi.ret7_b)}%，下降 ${Math.abs(r7.diff_pp)} pp，p=${p4(r7.p)}，建议不上线第 40 关。`
+      p: `7 日留存 ${num2(a.kpi.ret7_a)}% → ${num2(a.kpi.ret7_b)}%，降了 ${Math.abs(r7.diff_pp)} pp（p=${p4(r7.p)}），不建议上线第 40 关。`
     },
     {
-      t: "影响集中在进阶玩家",
-      p: "41–50、51–99 回合的 7 日留存差距最大，这部分玩家刚开始深入游戏并遇到新的付费门槛。"
+      t: "差距集中在进阶玩家",
+      p: "41–50、51–99 回合的 7 日留存差距最大，这批人刚玩进去就遇到新的付费门槛。"
     },
     {
-      t: "数据边界",
-      p: `数据不含收入字段，结论限于留存指标；约 ${a.kpi.below_gate30}% 的玩家未到达第 30 关，全量口径会稀释效应。`
+      t: "结论的边界",
+      p: `数据没有收入字段，只能看留存；另外约 ${a.kpi.below_gate30}% 的玩家没走到第 30 关，用全量口径会稀释效应。`
     }
   ]);
 }
