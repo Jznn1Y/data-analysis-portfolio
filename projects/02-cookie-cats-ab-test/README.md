@@ -16,7 +16,7 @@ Kaggle「Mobile Games A/B Testing - Cookie Cats」，90,189 名玩家，文件�
 | retention_1 | 安装后第 1 天是否回来 |
 | retention_7 | 安装后第 7 天是否回来 |
 
-来源：https://www.kaggle.com/datasets/yanyachen/mobile-games-ab-testing-cookie-cats
+来源：[Kaggle · Mobile Games A/B Testing - Cookie Cats](https://www.kaggle.com/datasets/yanyachen/mobile-games-ab-testing-cookie-cats)
 
 ## 运行
 
