@@ -4,8 +4,7 @@ CSV 约 508 MB，没有放进仓库。下载后放到本目录、命名为 `User
 
 ## 数据集
 
-- 来源：阿里天池「淘宝用户购物行为」数据集（2014 双十二学习赛）
-- 页面：https://tianchi.aliyun.com/dataset/dataDetail?dataId=46
+- 来源：[阿里天池 · 淘宝用户购物行为](https://tianchi.aliyun.com/dataset/dataDetail?dataId=46)（2014 双十二学习赛）
 - 字段：`user_id, item_id, behavior_type, user_geohash, item_category, time`
 - 行为类型：1 浏览、2 收藏、3 加购、4 购买
 - 时间范围：2014-11-18 至 2014-12-18，精确到小时
@@ -15,7 +14,7 @@ CSV 约 508 MB，没有放进仓库。下载后放到本目录、命名为 `User
 
 ### Kaggle 镜像
 
-https://www.kaggle.com/datasets/yijiajia/taobao-userbehavior
+[Kaggle 镜像](https://www.kaggle.com/datasets/yijiajia/taobao-userbehavior)
 
 需要 Kaggle 账号与 API token（Kaggle → Account → Create New API Token，把 `kaggle.json` 放到 `~/.kaggle/`）。在项目目录 `projects/01-taobao-conversion-funnel/` 下运行：
 

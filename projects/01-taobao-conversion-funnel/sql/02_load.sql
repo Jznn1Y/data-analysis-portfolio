@@ -1,6 +1,7 @@
 USE taobao;
 
-LOAD DATA LOCAL INFILE 'D:/data/UserBehavior.csv'
+-- 改成 UserBehavior.csv 的实际路径
+LOAD DATA LOCAL INFILE '/path/to/UserBehavior.csv'
 INTO TABLE user_behavior
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"'

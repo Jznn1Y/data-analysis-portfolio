@@ -6,7 +6,7 @@
 
 ## 数据
 
-来源：https://tianchi.aliyun.com/dataset/dataDetail?dataId=46
+来源：[阿里天池 · 淘宝用户购物行为](https://tianchi.aliyun.com/dataset/dataDetail?dataId=46)
 
 508 MB 的 CSV 没放进仓库，按 [data/README.md](data/README.md) 下载到 `data/UserBehavior.csv` 后运行：
 
@@ -15,7 +15,13 @@ pip install -r ../../requirements.txt
 python analysis.py
 ```
 
-字段 `user_id, item_id, behavior_type, user_geohash, item_category, time`，`behavior_type` 里 1 浏览、2 收藏、3 加购、4 购买，时间精确到小时。
+| 字段 | 含义 |
+|---|---|
+| user_id / item_id | 用户和商品 ID |
+| behavior_type | 1 浏览、2 收藏、3 加购、4 购买 |
+| item_category | 商品品类 |
+| user_geohash | 用户位置，缺失较多，分析里没用 |
+| time | 行为时间，精确到小时 |
 
 口径说明：
 
@@ -64,7 +70,7 @@ python analysis.py
 - **浏览到意向是最大的缺口。** 浏览只有 5% 左右能变成收藏或加购，但进了意向池之后五分之一会成交。想提转化，先让浏览留下痕迹，支付环节不是瓶颈。
 - **加购用户值得优先跟。** 加购成交率是收藏的 4 倍多，预算有限就先催加购但没付款的人。
 - **双十二靠转化拉动。** 流量只多了不到两成，购买却涨到 4.36 倍；增量主要来自意向→购买从 19% 升到 44%。
-- **两个能直接用的时间点。** 19–22 点适合集中投放；首购后 10 天内做复购召回，93% 的复购间隔都落在这个窗口。
+- **两个可直接用的时间窗。** 19–22 点适合集中投放；首购后 10 天内做复购召回，93% 的复购间隔都落在这个窗口。
 
 数据没有金额字段，ARPU 类指标只能横向比较，不能当真实收入看。
 
