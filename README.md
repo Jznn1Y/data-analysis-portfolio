@@ -2,38 +2,33 @@
 
 [![CI](https://github.com/Jznn1Y/data-analysis-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/Jznn1Y/data-analysis-portfolio/actions/workflows/ci.yml)
 
-两个公开数据的分析项目，以及一个汇总核心指标与图表的在线看板。
+两个公开数据集的分析项目，配一个在线看板：
 
-[在线看板](https://jznn1y.github.io/data-analysis-portfolio/) · [淘宝用户行为转化分析](projects/01-taobao-conversion-funnel) · [Cookie Cats A/B 实验](projects/02-cookie-cats-ab-test)
+- [淘宝用户行为转化分析](projects/01-taobao-conversion-funnel)：1,225 万条电商行为，看漏斗、复购和 RFM
+- [Cookie Cats 关卡 A/B 实验](projects/02-cookie-cats-ab-test)：9 万名玩家，检验关卡门槛对留存的影响
+- [在线看板](https://jznn1y.github.io/data-analysis-portfolio/)：两个项目的核心图表和结论
 
 ![看板预览](docs/preview.png)
 
-| | 项目 | 主要内容 | 数据 |
-|---|---|---|---|
-| 01 | [淘宝用户行为转化分析](projects/01-taobao-conversion-funnel) | 流量与时段、转化漏斗、意向分层、复购与间隔、ARPU/ARPPU、RFM | 淘宝公开行为数据 1,225 万条 |
-| 02 | [Cookie Cats 关卡 A/B 实验](projects/02-cookie-cats-ab-test) | 分流校验、双比例 z 检验、置信区间、分层复核 | Kaggle 实验数据 9 万人 |
-
-## 运行
+## 怎么跑
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Cookie Cats 数据随仓库附带：
+Cookie Cats 的数据在仓库里，可以直接跑：
 
 ```bash
 cd projects/02-cookie-cats-ab-test && python analysis.py
 ```
 
-淘宝数据 508 MB，按 [data/README.md](projects/01-taobao-conversion-funnel/data/README.md) 下载到 `projects/01-taobao-conversion-funnel/data/UserBehavior.csv`，再运行：
+淘宝数据 508 MB，按 [data/README.md](projects/01-taobao-conversion-funnel/data/README.md) 下载到 `projects/01-taobao-conversion-funnel/data/UserBehavior.csv`，再：
 
 ```bash
 cd projects/01-taobao-conversion-funnel && python analysis.py
 ```
 
-两个脚本都会在终端打印指标，并把图存到各自的 `figures/`。
-
-更新看板数据并预览：
+两个脚本都会在终端打印数字，把图写到各自的 `figures/`。看板数据单独生成：
 
 ```bash
 python analysis/build_dashboard.py
@@ -46,24 +41,16 @@ python -m http.server 8000 --directory docs
 python -m pytest -q
 ```
 
-`tests/` 覆盖三层校验：从 Cookie Cats 原始 CSV 复算留存、p 值与分层结果；`docs/data.json` 各字段口径自洽（漏斗、日汇总、间隔、频次、RFM 等）；README 引用的图表与脚本语法。淘宝原始数据未下载时自动跳过全量复算，下载后会把 `build_dashboard.py` 重跑结果与 `docs/data.json` 逐字段比对。CI 在每次 push 与 PR 时运行同一套测试。
+`tests/` 用 Cookie Cats 原始 CSV 复算留存和 p 值，检查 `docs/data.json` 各字段是否对得上，以及 README 里的图是否都在。淘宝数据下载了的话会重跑聚合和 `data.json` 比对，没下载就自动跳过。CI 在 push 和 PR 时跑同一套。
 
 ## 目录
 
 ```
-analysis/build_dashboard.py     看板数据生成
-docs/                           GitHub Pages 看板（index.html、data.json、preview.png）
-projects/                       两个分析项目的代码、SQL、数据说明与图表
-projects/README.md              项目索引，列出两个项目与各自内容
-tests/                          pytest 自动化校验
-.github/workflows/ci.yml        GitHub Actions：安装依赖并运行测试
-references/                     参考来源
+analysis/build_dashboard.py   生成看板数据
+docs/                         看板页面（GitHub Pages）
+projects/                     两个分析项目，索引见 projects/README.md
+tests/                        测试
+references/                   参考来源
 ```
 
-## 说明
-
-数据均为公开数据集，指标口径写在各自项目的 README 里。看板用 ECharts 实现，数据由 `analysis/build_dashboard.py` 生成到 `docs/data.json`；页面文案也从 `data.json` 读取，更新数据后无需手改页面数字。
-
-## 许可
-
-代码采用 [MIT License](LICENSE)；数据集版权归原发布方（阿里天池、Kaggle）所有。
+代码用 MIT 许可，数据集版权归阿里天池和 Kaggle。
