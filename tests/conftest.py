@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import importlib.util
 import json
 import sys
@@ -17,7 +15,7 @@ AB_CSV = AB_DIR / "data" / "cookie_cats.csv"
 
 
 def load_module(name: str, path: Path) -> Any:
-    """按文件路径加载脚本（项目目录名含连字符，不能直接 import）。"""
+    """项目目录名带连字符，只能按文件路径加载。"""
     spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -50,7 +48,6 @@ def ab_df():
 
 @pytest.fixture(scope="session")
 def ab_by_analysis(ab_analysis, ab_df) -> dict:
-    """按项目脚本口径算出的两项留存指标。"""
     return {
         "retention_1": ab_analysis.two_prop_z(ab_df, "retention_1"),
         "retention_7": ab_analysis.two_prop_z(ab_df, "retention_7"),

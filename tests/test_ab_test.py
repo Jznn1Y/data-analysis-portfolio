@@ -1,6 +1,3 @@
-"""Cookie Cats A/B 实验：从原始 CSV 复算，校验 README 与看板数字。"""
-from __future__ import annotations
-
 from scipy import stats
 
 

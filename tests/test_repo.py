@@ -1,6 +1,3 @@
-"""仓库层面的静态检查：脚本可编译、README 引用的图表都存在。"""
-from __future__ import annotations
-
 import re
 
 from conftest import ROOT

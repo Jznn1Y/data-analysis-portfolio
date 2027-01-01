@@ -1,7 +1,3 @@
-"""看板数据 docs/data.json 的字段与口径自洽校验（不依赖原始数据）。"""
-from __future__ import annotations
-
-
 def test_funnel_and_rates(dashboard_data):
     e = dashboard_data["ecommerce"]
     kpi, rates = e["kpi"], e["rates"]
