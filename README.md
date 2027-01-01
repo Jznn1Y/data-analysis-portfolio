@@ -2,11 +2,12 @@
 
 [![CI](https://github.com/Jznn1Y/data-analysis-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/Jznn1Y/data-analysis-portfolio/actions/workflows/ci.yml)
 
-两个公开数据集的分析项目，配一个在线看板：
+两个公开数据集的分析项目，加一页汇总关键图表的[在线看板](https://jznn1y.github.io/data-analysis-portfolio/)。
 
-- [淘宝用户行为转化分析](projects/01-taobao-conversion-funnel)：1,225 万条电商行为，看漏斗、复购和 RFM
-- [Cookie Cats 关卡 A/B 实验](projects/02-cookie-cats-ab-test)：9 万名玩家，检验关卡门槛对留存的影响
-- [在线看板](https://jznn1y.github.io/data-analysis-portfolio/)：两个项目的核心图表和结论
+| 项目 | 分析的问题 | 主要结论 |
+|---|---|---|
+| [淘宝用户行为转化分析](projects/01-taobao-conversion-funnel) | 1,225 万条电商行为，看漏斗、复购和 RFM | 浏览到意向只有 5.07%，加购成交率是收藏的 4 倍多；双十二增长主要靠转化 |
+| [Cookie Cats 关卡 A/B 实验](projects/02-cookie-cats-ab-test) | 9 万名玩家，第 30 关挪到第 40 关对留存的影响 | 7 日留存降 0.82 pp（p=0.0016），保留第 30 关 |
 
 ![看板预览](docs/preview.png)
 
