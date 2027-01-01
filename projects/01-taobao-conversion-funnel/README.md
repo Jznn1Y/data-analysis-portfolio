@@ -73,7 +73,8 @@ python analysis.py
 `figures/` 里还有时段分布 `traffic_hourly.png`、购买次数分布 `purchase_freq.png`、ARPU/ARPPU 对比 `arpu_compare.png`、RFM 分层 `rfm_segments.png`。
 
 ```
-analysis.py   分析脚本
+analysis.py   分析脚本和图表
+queries.py    DuckDB 查询，看板生成脚本共用
 sql/          MySQL 建表、导入和查询
 data/         数据下载说明
 figures/      图表

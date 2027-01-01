@@ -7,11 +7,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+import queries
+
 BASE = Path(__file__).resolve().parent
-DATA = BASE / "data" / "UserBehavior.csv"
 FIG = BASE / "figures"
 
-THREADS = 4
 DPI = 160
 
 C_BROWSE = "#2F6FD0"
@@ -65,61 +65,20 @@ def savefig(name: str) -> None:
     print(f"图已保存：{path.relative_to(BASE)}")
 
 
-def load_data() -> duckdb.DuckDBPyConnection:
-    if not DATA.exists():
-        raise SystemExit(f"找不到数据文件：{DATA}\n请先按 data/README.md 下载到该目录。")
-
-    con = duckdb.connect()
-    con.execute(f"SET threads={THREADS}")
-    con.execute(
-        f"""
-    CREATE VIEW ub AS
-    SELECT CAST(user_id AS BIGINT) AS user_id,
-           CAST(item_id AS BIGINT) AS item_id,
-           CAST(behavior_type AS INT) AS behavior_type,
-           user_geohash,
-           CAST(item_category AS BIGINT) AS item_category,
-           CAST(strptime(time, '%Y-%m-%d %H') AS TIMESTAMP) AS ts
-    FROM read_csv('{DATA.as_posix().replace("'", "''")}', header=true, columns={{
-      'user_id':'VARCHAR', 'item_id':'VARCHAR', 'behavior_type':'VARCHAR',
-      'user_geohash':'VARCHAR', 'item_category':'VARCHAR', 'time':'VARCHAR'}});
-    """
-    )
-    return con
-
-
 def analyze_quality(con: duckdb.DuckDBPyConnection) -> None:
     section("数据质量")
-    total, users, items, cats, null_geo = con.execute(
-        """
-    SELECT count(*), count(DISTINCT user_id), count(DISTINCT item_id), count(DISTINCT item_category),
-           count(*) FILTER (WHERE user_geohash IS NULL OR user_geohash='')
-    FROM ub
-    """
-    ).fetchone()
-    dup_rows = con.execute(
-        """
-    SELECT COALESCE(SUM(c - 1), 0)
-    FROM (SELECT user_id, item_id, behavior_type, ts, count(*) AS c
-          FROM ub GROUP BY 1, 2, 3, 4 HAVING c > 1)
-    """
-    ).fetchone()[0]
-    print(f"记录 {total:,} 条，用户 {users:,} 人，商品 {items:,} 个，品类 {cats:,} 个")
-    print(f"同用户-商品-行为-小时重复 {dup_rows:,} 条（{dup_rows / total * 100:.1f}%），去重后 {total - dup_rows:,} 条")
-    print(f"user_geohash 缺失 {null_geo:,} 条")
+    q = queries.quality(con)
+    print(f"记录 {q['rows']:,} 条，用户 {q['users']:,} 人，商品 {q['items']:,} 个，品类 {q['cats']:,} 个")
+    print(
+        f"同用户-商品-行为-小时重复 {q['dup_rows']:,} 条（{q['dup_rows'] / q['rows'] * 100:.1f}%），"
+        f"去重后 {q['rows'] - q['dup_rows']:,} 条"
+    )
+    print(f"user_geohash 缺失 {q['null_geohash']:,} 条")
 
 
 def analyze_traffic(con: duckdb.DuckDBPyConnection) -> None:
     section("流量分析")
-    daily = con.execute(
-        """
-    SELECT CAST(ts AS DATE) AS d,
-           count(*) FILTER (WHERE behavior_type=1) AS pv,
-           count(DISTINCT user_id) AS uv,
-           count(*) FILTER (WHERE behavior_type=4) AS buy
-    FROM ub GROUP BY 1 ORDER BY 1
-    """
-    ).fetchdf()
+    daily = queries.daily(con)
     promo_rows = daily[daily["d"].astype(str) == "2014-12-12"]
     if promo_rows.empty:
         raise SystemExit("数据中缺少 2014-12-12，无法计算双十二对比。")
@@ -131,23 +90,8 @@ def analyze_traffic(con: duckdb.DuckDBPyConnection) -> None:
         f"购买 {int(promo.buy):,}（{promo.buy / normal.buy.mean():.2f} 倍）"
     )
 
-    hourly = con.execute(
-        """
-    WITH h AS (
-      SELECT CAST(ts AS DATE) AS d, hour(ts) AS h,
-             count(*) FILTER (WHERE behavior_type=1) AS pv,
-             count(DISTINCT CASE WHEN behavior_type=1 THEN user_id END) AS uv
-      FROM ub GROUP BY 1, 2
-    )
-    SELECT h, avg(pv) AS pv, avg(uv) AS uv FROM h GROUP BY 1 ORDER BY 1
-    """
-    ).fetchdf()
-    peak_share = con.execute(
-        """
-    SELECT round(sum(behavior_type=1 AND hour(ts) BETWEEN 19 AND 22) * 100.0 / sum(behavior_type=1), 2)
-    FROM ub
-    """
-    ).fetchone()[0]
+    hourly = queries.hourly(con)
+    peak_share = queries.peak_share(con)
     top = hourly.loc[hourly["pv"].idxmax()]
     print(f"浏览高峰在 {int(top.h)} 点，日均 {int(top.pv):,} 次；19–22 点占全部浏览的 {peak_share}%")
 
@@ -188,27 +132,16 @@ def analyze_traffic(con: duckdb.DuckDBPyConnection) -> None:
 
 def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
     section("整体漏斗（行为次数口径）")
-    pv, fav, cart, buy, pv_intent, intent_buy, pv_buy = con.execute(
-        """
-    SELECT SUM(behavior_type=1), SUM(behavior_type=2), SUM(behavior_type=3), SUM(behavior_type=4),
-           ROUND(SUM(behavior_type=2 OR behavior_type=3)*100.0/SUM(behavior_type=1), 2),
-           ROUND(SUM(behavior_type=4)*100.0/SUM(behavior_type=2 OR behavior_type=3), 2),
-           ROUND(SUM(behavior_type=4)*100.0/SUM(behavior_type=1), 2)
-    FROM ub
-    """
-    ).fetchone()
+    f = queries.funnel(con)
+    pv, fav, cart, buy = f["pv"], f["fav"], f["cart"], f["buy"]
+    r = queries.rates(pv, fav + cart, buy)
     print(f"浏览 {pv:,} / 收藏 {fav:,} / 加购 {cart:,} / 购买 {buy:,}")
-    print(f"浏览→意向 {pv_intent}%  意向→购买 {intent_buy}%  浏览→购买 {pv_buy}%")
+    print(f"浏览→意向 {r['pv_intent']}%  意向→购买 {r['intent_buy']}%  浏览→购买 {r['pv_buy']}%")
 
-    d_pv, d_intent, d_buy = con.execute(
-        """
-    SELECT sum(behavior_type=1), sum(behavior_type IN (2, 3)), sum(behavior_type=4)
-    FROM (SELECT DISTINCT user_id, item_id, behavior_type, ts FROM ub)
-    """
-    ).fetchone()
+    d = queries.funnel_dedup(con)
     print(
-        f"去重后：浏览 {d_pv:,} / 意向 {d_intent:,} / 购买 {d_buy:,}，"
-        f"浏览→意向 {d_intent / d_pv * 100:.2f}%，意向→购买 {d_buy / d_intent * 100:.2f}%"
+        f"去重后：浏览 {d['pv']:,} / 意向 {d['intent']:,} / 购买 {d['buy']:,}，"
+        f"浏览→意向 {d['intent'] / d['pv'] * 100:.2f}%，意向→购买 {d['buy'] / d['intent'] * 100:.2f}%"
     )
 
     stages = [pv, fav + cart, buy]
@@ -230,7 +163,7 @@ def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
         )
 
     for i, (rate, label) in enumerate(
-        [(pv_intent, "浏览→意向"), (intent_buy, "意向→购买")]
+        [(r["pv_intent"], "浏览→意向"), (r["intent_buy"], "意向→购买")]
     ):
         lo, hi = stages[i + 1], stages[i]
         ax.annotate(
@@ -260,19 +193,23 @@ def analyze_funnel(con: duckdb.DuckDBPyConnection) -> None:
 
 def analyze_double12(con: duckdb.DuckDBPyConnection) -> None:
     section("双十二 vs 平日")
-    rows = con.execute(
-        """
-    SELECT CASE WHEN CAST(ts AS DATE)=DATE '2014-12-12' THEN '双十二' ELSE '平日' END AS grp,
-           SUM(behavior_type=1), SUM(behavior_type=2 OR behavior_type=3), SUM(behavior_type=4),
-           ROUND(SUM(behavior_type=2 OR behavior_type=3)*100.0/SUM(behavior_type=1), 2),
-           ROUND(SUM(behavior_type=4)*100.0/SUM(behavior_type=2 OR behavior_type=3), 2)
-    FROM ub GROUP BY grp ORDER BY grp
-    """
-    ).fetchall()
-    for r in rows:
+    daily = queries.daily(con)
+    promo_rows = daily[daily["d"].astype(str) == "2014-12-12"]
+    if promo_rows.empty:
+        raise SystemExit("数据中缺少 2014-12-12，无法计算双十二对比。")
+    promo = promo_rows.iloc[0]
+    normal = daily[daily["d"].astype(str) != "2014-12-12"]
+    parts = [
+        ("双十二", int(promo.pv), int(promo.intent), int(promo.buy)),
+        ("平日", int(normal["pv"].sum()), int(normal["intent"].sum()), int(normal["buy"].sum())),
+    ]
+    rows = []
+    for label, pv, intent, buy in parts:
+        r = queries.rates(pv, intent, buy)
+        rows.append((label, pv, intent, buy, r["pv_intent"], r["intent_buy"]))
         print(
-            f"{r[0]}：浏览 {r[1]:,} 意向 {r[2]:,} 购买 {r[3]:,} "
-            f"| 浏览→意向 {r[4]}% 意向→购买 {r[5]}%"
+            f"{label}：浏览 {pv:,} 意向 {intent:,} 购买 {buy:,} "
+            f"| 浏览→意向 {r['pv_intent']}% 意向→购买 {r['intent_buy']}%"
         )
 
     labels = [r[0] for r in rows]
@@ -322,50 +259,23 @@ def analyze_double12(con: duckdb.DuckDBPyConnection) -> None:
 
 def analyze_intent_mapping(con: duckdb.DuckDBPyConnection) -> None:
     section("加购与收藏的成交转化（user-item 去重）")
-    for r in con.execute(
-        """
-    WITH b AS (SELECT DISTINCT user_id, item_id FROM ub WHERE behavior_type=4)
-    SELECT '加购' AS kind, count(*) AS pairs,
-           ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
-                  JOIN b USING(user_id,item_id))*100.0/count(*), 2) AS conv
-    FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=3) c
-    UNION ALL
-    SELECT '收藏',
-           count(*),
-           ROUND((SELECT count(*) FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
-                  JOIN b USING(user_id,item_id))*100.0/count(*), 2)
-    FROM (SELECT DISTINCT user_id,item_id FROM ub WHERE behavior_type=2) f
-    """
-    ).fetchall():
-        print(f"{r[0]}：{r[2]}%")
+    for kind, _pairs, conv in queries.intent_mapping(con):
+        print(f"{kind}：{conv}%")
 
 
 def analyze_repurchase(con: duckdb.DuckDBPyConnection) -> None:
     section("复购率")
-    buyer, repeat_buyer, repeat_rate = con.execute(
-        """
-    SELECT count(*), sum(nday>=2), ROUND(sum(nday>=2)*100.0/count(*), 2)
-    FROM (SELECT user_id, count(DISTINCT CAST(ts AS DATE)) AS nday
-          FROM ub WHERE behavior_type=4 GROUP BY user_id)
-    """
-    ).fetchone()
+    u = queries.users(con)
+    buyer, repeat_buyer = u["buyer"], u["repeat_buyer"]
+    repeat_rate = round(repeat_buyer * 100.0 / buyer, 2)
     print(f"购买用户 {buyer:,}，其中两天及以上有购买 {repeat_buyer:,}，复购率 {repeat_rate}%")
 
     section("复购间隔（相邻两次购买日的间隔）")
-    gaps = con.execute(
-        """
-    WITH d AS (SELECT DISTINCT user_id, CAST(ts AS DATE) AS dt FROM ub WHERE behavior_type=4),
-    g AS (SELECT date_diff('day', lag(dt) OVER (PARTITION BY user_id ORDER BY dt), dt) AS gap FROM d)
-    SELECT CASE WHEN gap<=3 THEN '1-3天' WHEN gap<=7 THEN '4-7天' WHEN gap<=10 THEN '8-10天'
-                WHEN gap<=15 THEN '11-15天' ELSE '16天以上' END AS b,
-           count(*) AS n
-    FROM g WHERE gap IS NOT NULL GROUP BY b ORDER BY min(gap)
-    """
-    ).fetchall()
-    gap_labels = [r[0] for r in gaps]
-    gap_counts = [r[1] for r in gaps]
+    gap_df = queries.repurchase_gaps(con)
+    gap_labels = gap_df["gap_bucket"].tolist()
+    gap_counts = gap_df["n"].astype(int).tolist()
     total_gap = sum(gap_counts)
-    for lab, n in gaps:
+    for lab, n in zip(gap_labels, gap_counts):
         print(f"{lab}：{n:,}（{n * 100.0 / total_gap:.1f}%）")
     print(f"10 天内复购占比：{sum(gap_counts[:3]) * 100.0 / total_gap:.1f}%")
 
@@ -408,15 +318,7 @@ def analyze_repurchase(con: duckdb.DuckDBPyConnection) -> None:
 
 def analyze_purchase_freq(con: duckdb.DuckDBPyConnection) -> None:
     section("购买次数分布")
-    rows = con.execute(
-        """
-    WITH f AS (SELECT user_id, count(*) AS n FROM ub WHERE behavior_type=4 GROUP BY 1)
-    SELECT CASE WHEN n=1 THEN '1 次' WHEN n<=5 THEN '2–5 次' WHEN n<=10 THEN '6–10 次'
-                WHEN n<=20 THEN '11–20 次' WHEN n<=50 THEN '21–50 次' ELSE '50 次以上' END AS bucket,
-           count(*) AS buyers, round(avg(n), 1) AS avg_orders, min(n) AS ord
-    FROM f GROUP BY bucket ORDER BY ord
-    """
-    ).fetchdf()
+    rows = queries.purchase_freq(con)
     total = rows["buyers"].sum()
     for r in rows.itertuples():
         print(f"{r.bucket}：{r.buyers:,} 人（{r.buyers / total * 100:.1f}%），人均 {r.avg_orders} 次")
@@ -443,20 +345,12 @@ def analyze_purchase_freq(con: duckdb.DuckDBPyConnection) -> None:
 
 def analyze_arpu(con: duckdb.DuckDBPyConnection) -> None:
     section("ARPU 与 ARPPU（以购买次数近似）")
-    rows = con.execute(
-        """
-    SELECT CAST(ts AS DATE) AS d,
-           count(DISTINCT user_id) AS dau,
-           count(DISTINCT CASE WHEN behavior_type=4 THEN user_id END) AS payers,
-           count(*) FILTER (WHERE behavior_type=4) AS buy
-    FROM ub GROUP BY 1 ORDER BY 1
-    """
-    ).fetchdf()
-    promo = rows[rows["d"].astype(str) == "2014-12-12"].iloc[0]
-    normal = rows[rows["d"].astype(str) != "2014-12-12"]
-    n_arpu = normal["buy"].sum() / normal["dau"].sum()
+    daily = queries.daily(con)
+    promo = daily[daily["d"].astype(str) == "2014-12-12"].iloc[0]
+    normal = daily[daily["d"].astype(str) != "2014-12-12"]
+    n_arpu = normal["buy"].sum() / normal["uv"].sum()
     n_arppu = normal["buy"].sum() / normal["payers"].sum()
-    p_arpu = promo["buy"] / promo["dau"]
+    p_arpu = promo["buy"] / promo["uv"]
     p_arppu = promo["buy"] / promo["payers"]
     print(f"平日 ARPU {n_arpu:.2f}，ARPPU {n_arppu:.2f}")
     print(f"双十二 ARPU {p_arpu:.2f}，ARPPU {p_arppu:.2f}")
@@ -487,24 +381,9 @@ def analyze_arpu(con: duckdb.DuckDBPyConnection) -> None:
 
 def analyze_rfm(con: duckdb.DuckDBPyConnection) -> None:
     section("RFM 用户分层")
-    rows = con.execute(
-        """
-    WITH f AS (
-      SELECT user_id,
-             date_diff('day', max(CAST(ts AS DATE)), DATE '2014-12-18') AS recency,
-             count(*) AS freq
-      FROM ub WHERE behavior_type=4 GROUP BY 1
-    ),
-    g AS (SELECT recency, freq, avg(recency) OVER () AS ar, avg(freq) OVER () AS af FROM f)
-    SELECT CASE WHEN recency <= ar THEN 1 ELSE 0 END AS r,
-           CASE WHEN freq > af THEN 1 ELSE 0 END AS f,
-           count(*) AS users,
-           round(any_value(ar), 2) AS avg_r,
-           round(any_value(af), 2) AS avg_f
-    FROM g GROUP BY 1, 2
-    """
-    ).fetchall()
-    avg_r, avg_f = rows[0][3], rows[0][4]
+    r = queries.rfm(con)
+    avg_r, avg_f = r["avg_r"], r["avg_f"]
+    counts = r["counts"]
 
     info = {
         (1, 1): ("价值客户", C_BUY),
@@ -512,7 +391,6 @@ def analyze_rfm(con: duckdb.DuckDBPyConnection) -> None:
         (0, 1): ("可保持客户", C_GOLD),
         (0, 0): ("需挽留客户", C_HL),
     }
-    counts = {(r, f): n for r, f, n, _, _ in rows}
     total = sum(counts.values())
     order = [(1, 1), (1, 0), (0, 1), (0, 0)]
     labels = [info[k][0] for k in order]
@@ -543,7 +421,7 @@ def analyze_rfm(con: duckdb.DuckDBPyConnection) -> None:
 def main() -> None:
     setup_style()
     FIG.mkdir(exist_ok=True)
-    con = load_data()
+    con = queries.connect()
     try:
         analyze_quality(con)
         analyze_traffic(con)
