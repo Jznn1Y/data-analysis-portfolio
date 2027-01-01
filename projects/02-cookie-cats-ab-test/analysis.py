@@ -147,7 +147,7 @@ def analyze_retention(df: pd.DataFrame) -> dict[str, dict]:
     return res
 
 
-def analyze_rounds(df: pd.DataFrame) -> None:
+def analyze_rounds(df: pd.DataFrame) -> dict:
     line("游玩回合数")
     q = df.sum_gamerounds.quantile(0.9999)
     clean = df[df.sum_gamerounds < q]
@@ -157,10 +157,13 @@ def analyze_rounds(df: pd.DataFrame) -> None:
     print(f"中位数：gate_30 {a.median():.0f}，gate_40 {b.median():.0f}")
     print(f"均值（剔除 >{q:.0f} 回合的极端值后）：{a.mean():.2f} vs {b.mean():.2f}")
     print(f"Mann-Whitney U p={u.pvalue:.4f}")
+    return dict(
+        median_a=float(a.median()), median_b=float(b.median()), cutoff=float(q),
+        mean_a=float(a.mean()), mean_b=float(b.mean()), p=float(u.pvalue),
+    )
 
 
-def analyze_segments(df: pd.DataFrame) -> list[tuple[str, float, float, int]]:
-    line("按游玩回合数分层的 7 日留存")
+def compute_segments(df: pd.DataFrame) -> list[tuple[str, float, float, int]]:
     df = df.copy()
     df["bin"] = pd.cut(
         df.sum_gamerounds,
@@ -173,11 +176,15 @@ def analyze_segments(df: pd.DataFrame) -> list[tuple[str, float, float, int]]:
         p40 = sub.loc[sub.version == "gate_40", "retention_7"].mean()
         if pd.isna(p30) or pd.isna(p40):
             continue
-        seg.append((str(name), p30 * 100, p40 * 100, len(sub)))
-        print(
-            f"  {name}: n={len(sub):,} gate_30={p30*100:.1f}% "
-            f"gate_40={p40*100:.1f}% 差 {(p30-p40)*100:+.1f}pp"
-        )
+        seg.append((str(name), float(p30 * 100), float(p40 * 100), int(len(sub))))
+    return seg
+
+
+def analyze_segments(df: pd.DataFrame) -> list[tuple[str, float, float, int]]:
+    line("按游玩回合数分层的 7 日留存")
+    seg = compute_segments(df)
+    for name, p30, p40, n in seg:
+        print(f"  {name}: n={n:,} gate_30={p30:.1f}% gate_40={p40:.1f}% 差 {p30 - p40:+.1f}pp")
 
     seg_names = [s[0] for s in seg]
     fig, ax = plt.subplots(figsize=(8, 4))
