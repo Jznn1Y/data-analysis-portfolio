@@ -1,11 +1,10 @@
-from __future__ import annotations
-
 import json
 import math
 from pathlib import Path
 
 import duckdb
 import pandas as pd
+from scipy import stats
 
 ROOT = Path(__file__).resolve().parent.parent
 ECO_CSV = ROOT / "projects" / "01-taobao-conversion-funnel" / "data" / "UserBehavior.csv"
@@ -18,12 +17,11 @@ def z_test_two_prop(x1: int, n1: int, x2: int, n2: int) -> dict:
     p = (x1 + x2) / (n1 + n2)
     se = math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2))
     z = (p1 - p2) / se if se else 0.0
-    p_value = math.erfc(abs(z) / math.sqrt(2))
     diff_se = math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
     return {
         "diff_pp": round((p1 - p2) * 100, 2),
         "z": round(z, 3),
-        "p": round(p_value, 4),
+        "p": round(float(2 * stats.norm.sf(abs(z))), 4),
         "ci_low_pp": round(((p1 - p2) - 1.96 * diff_se) * 100, 2),
         "ci_high_pp": round(((p1 - p2) + 1.96 * diff_se) * 100, 2),
     }
@@ -31,10 +29,12 @@ def z_test_two_prop(x1: int, n1: int, x2: int, n2: int) -> dict:
 
 def chi2_two_groups(n1: int, n2: int) -> dict:
     total = n1 + n2
-    exp = total / 2
-    chi2 = (n1 - exp) ** 2 / exp + (n2 - exp) ** 2 / exp
-    p_value = math.erfc(math.sqrt(chi2 / 2))
-    return {"share_a": round(n1 / total * 100, 2), "chi2": round(chi2, 3), "p": round(p_value, 4)}
+    res = stats.chisquare([n1, n2], [total / 2, total / 2])
+    return {
+        "share_a": round(n1 / total * 100, 2),
+        "chi2": round(float(res.statistic), 3),
+        "p": round(float(res.pvalue), 4),
+    }
 
 
 def build_ecommerce() -> dict:
