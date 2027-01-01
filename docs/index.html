@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="淘宝用户行为与 Cookie Cats A/B 实验的分析看板：转化漏斗、复购、RFM 与留存检验的核心图表和结论。">
+<meta name="theme-color" content="#0f2544">
+<meta property="og:title" content="电商用户行为与 A/B 实验分析看板">
+<meta property="og:description" content="淘宝用户行为与 Cookie Cats A/B 实验的核心图表和结论。">
 <title>数据分析看板 · 电商用户行为与 A/B 实验</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23183b66'/%3E%3Crect x='6' y='17' width='5' height='9' rx='1.5' fill='%236fa8ff'/%3E%3Crect x='13.5' y='11' width='5' height='15' rx='1.5' fill='%23e08a2c'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%232e9b6b'/%3E%3C/svg%3E">
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
@@ -89,6 +93,7 @@
     transition: background .16s ease, border-color .16s ease;
   }
   .nav a:hover { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .42); }
+  .nav a.ext { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .34); }
 
   .section { margin-top: 30px; scroll-margin-top: 16px; }
   .sec-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
@@ -234,8 +239,34 @@
     border-radius: 10px;
     font-size: 13px;
   }
+  .totop {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 20;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, .94);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    color: var(--primary);
+    font-size: 16px;
+    line-height: 1;
+    text-decoration: none;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity .18s ease, transform .18s ease, border-color .18s ease;
+  }
+  .totop.show { opacity: 1; pointer-events: auto; transform: none; }
+  .totop:hover { border-color: #c6d4e8; background: #fff; }
+  footer a { color: var(--muted); text-decoration: none; border-bottom: 1px solid #cfd8e5; }
+  footer a:hover { color: var(--primary); border-color: var(--primary); }
 
-  @media (max-width: 1080px) {
+  @media (max-width: 1240px) {
     .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -253,13 +284,14 @@
     .chart, .chart.tall { height: 270px; }
     .card { padding: 14px 14px 8px; }
     .kpi .v { font-size: 22px; }
+    .totop { right: 14px; bottom: 14px; }
   }
 </style>
 </head>
 <body>
-<header class="hero">
+<header class="hero" id="top">
   <div class="wrap">
-    <div class="eyebrow">Data Analysis · Portfolio Dashboard</div>
+    <div class="eyebrow">JZNN1Y · Data Analysis Portfolio</div>
     <h1>电商用户行为与 A/B 实验分析看板</h1>
     <p class="lede">淘宝用户行为（2014.11.18–12.18，1,225 万条）和 Cookie Cats 实验（90,189 名玩家）里值得看的指标、分布和结论。</p>
     <div class="chips">
@@ -273,6 +305,7 @@
       <a href="#consume">消费与复购</a>
       <a href="#value">用户价值</a>
       <a href="#ab">Cookie Cats 实验</a>
+      <a class="ext" href="https://github.com/Jznn1Y/data-analysis-portfolio" target="_blank" rel="noopener">源码 GitHub ↗</a>
     </nav>
   </div>
 </header>
@@ -410,9 +443,11 @@
 
   <footer>
     数据来源：阿里天池「淘宝用户购物行为」（2014-11-18 至 2014-12-18）；Kaggle「Mobile Games A/B Testing – Cookie Cats」。<br>
-    图表由 ECharts 渲染，数据见 <code>docs/data.json</code>，生成脚本见 <code>analysis/build_dashboard.py</code>。
+    图表由 ECharts 渲染，数据见 <code>docs/data.json</code>，由 <code>analysis/build_dashboard.py</code> 生成；源码在 <a href="https://github.com/Jznn1Y/data-analysis-portfolio" target="_blank" rel="noopener">GitHub</a>。
   </footer>
 </div>
+
+<a class="totop" id="totop" href="#top" aria-label="回到页面顶部">↑</a>
 
 <script>
 const C = {
@@ -465,6 +500,11 @@ function insight(el, items) {
 function cap(id, html) {
   document.getElementById(id).innerHTML = html;
 }
+
+const totop = document.getElementById("totop");
+window.addEventListener("scroll", () => {
+  totop.classList.toggle("show", window.scrollY > 600);
+}, { passive: true });
 
 fetch("data.json").then(r => r.text()).then(t => {
   const D = JSON.parse(t);
@@ -703,7 +743,7 @@ function renderEco(e) {
       ...tipBase, trigger: "axis",
       formatter: ps => {
         const d = e.daily[ps[0].dataIndex];
-        return `<b>${d.date}</b><br>ARPU ${num2(d.arpu)}<br>ARPPU ${num2(d.arppu)}<br>买家 ${fmt(e.daily[ps[0].dataIndex].buy)} 次`;
+        return `<b>${d.date}</b><br>ARPU ${num2(d.arpu)}<br>ARPPU ${num2(d.arppu)}<br>购买 ${fmt(d.buy)} 次`;
       }
     },
     xAxis: { type: "category", data: dates, boundaryGap: false, ...axisX, axisLabel: { ...axisX.axisLabel, fontSize: 10.5, interval: 2 } },
