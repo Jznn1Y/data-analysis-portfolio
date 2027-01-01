@@ -7,3 +7,6 @@ pandas>=2.0
 # Cookie Cats A/B 实验项目
 scipy>=1.10
 numpy>=1.24
+
+# 测试
+pytest>=8.0
