@@ -44,6 +44,7 @@ python -m http.server 8000 --directory docs
 analysis/build_dashboard.py     看板数据生成
 docs/                           GitHub Pages 看板（index.html、data.json、preview.png）
 projects/                       两个分析项目的代码、SQL、数据说明与图表
+projects/README.md              项目索引，列出两个项目与各自内容
 references/                     参考来源
 ```
 
